@@ -33,7 +33,7 @@ export function TimelineHistogram({
     });
 
     return {
-      label: endHoursAgo === 0 ? (isAr ? "الآن" : "Now") : `-${startHoursAgo}h`,
+      label: endHoursAgo === 0 ? (isAr ? "الآن" : "NOW") : `-${startHoursAgo}h`,
       total: bucketEvents.length,
       maxHoursAgo: startHoursAgo,
     };
@@ -42,23 +42,25 @@ export function TimelineHistogram({
   const maxBucketTotal = Math.max(1, ...buckets.map((b) => b.total));
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <h3 className="text-sm font-bold text-gray-800">{t.timelineTitle}</h3>
-        <div className="flex items-center gap-1 text-xs">
+    <div className="rounded-md border border-[#E2E5E9] bg-white p-4">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-gray-100">
+        <h3 className="text-xs font-bold text-[#181B20] uppercase tracking-wider">
+          {t.timelineTitle}
+        </h3>
+        <div className="flex items-center gap-1 font-mono text-[11px]">
           {[
-            { hours: null, label: isAr ? "الكل" : "All" },
-            { hours: 6, label: "6h" },
-            { hours: 24, label: "24h" },
-            { hours: 48, label: "48h" },
+            { hours: null, label: isAr ? "الكل" : "ALL" },
+            { hours: 6, label: "6H" },
+            { hours: 24, label: "24H" },
+            { hours: 48, label: "48H" },
           ].map((btn) => (
             <button
               key={String(btn.hours)}
               onClick={() => onSelectWindowHours(btn.hours)}
-              className={`px-2 py-0.5 rounded font-semibold transition ${
+              className={`px-2 py-0.5 rounded-sm border transition-colors ${
                 selectedWindowHours === btn.hours
-                  ? "bg-[#8A1538] text-white"
-                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  ? "bg-[#8A1538] border-[#8A1538] text-white font-semibold"
+                  : "bg-[#F4F5F7] border-[#E2E5E9] text-[#2C3036] hover:border-gray-400"
               }`}
             >
               {btn.label}
@@ -67,26 +69,26 @@ export function TimelineHistogram({
         </div>
       </div>
 
-      <div className="grid grid-cols-6 gap-2 items-end h-28 pt-4 px-3 bg-[#f8f9fa] rounded-xl border border-gray-200">
+      <div className="grid grid-cols-6 gap-2 items-end h-28 pt-4 pb-2 px-3 bg-[#F8F9FA] rounded-sm border border-[#E2E5E9]">
         {buckets.map((bucket, i) => {
           const heightPct = Math.max(
-            20,
+            14,
             Math.round((bucket.total / maxBucketTotal) * 100)
           );
           return (
             <button
               key={i}
               onClick={() => onSelectWindowHours(bucket.maxHoursAgo)}
-              className="flex flex-col items-center justify-end h-full focus:outline-none"
+              className="flex flex-col items-center justify-end h-full focus:outline-none group"
             >
-              <span className="text-[10px] font-bold text-[#8A1538] mb-1">
+              <span className="font-mono text-[10px] font-bold text-[#181B20] mb-1">
                 {bucket.total}
               </span>
               <div
                 style={{ height: `${heightPct}%` }}
-                className="w-full rounded-t bg-[#8A1538] hover:opacity-85 transition"
+                className="w-full rounded-t-[2px] bg-[#8A1538] group-hover:bg-[#6E102C] transition-colors"
               />
-              <span className="text-[10px] font-semibold text-gray-600 mt-1">
+              <span className="font-mono text-[10px] text-[#5E646E] mt-1.5">
                 {bucket.label}
               </span>
             </button>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { X, Plus, ArrowUpRight } from "lucide-react";
 import { SEED_WATCHLISTS } from "@osint/database";
 import { IntelEventRecord, WatchlistRule } from "@osint/shared";
 import { SupportedLocale } from "@/i18n/translations";
@@ -20,12 +21,15 @@ export function WatchlistsModal({
   onClose,
   onSelectEvent,
 }: WatchlistsModalProps) {
-  const [watchlists, setWatchlists] = useState<WatchlistRule[]>(SEED_WATCHLISTS);
+  const [watchlists, setWatchlists] =
+    useState<WatchlistRule[]>(SEED_WATCHLISTS);
   const [newRuleName, setNewRuleName] = useState("");
   const [newRuleKeyword, setNewRuleKeyword] = useState("");
   const [newRuleCountry, setNewRuleCountry] = useState("SA");
 
   if (!isOpen) return null;
+
+  const isAr = locale === "ar";
 
   const handleAddRule = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +52,6 @@ export function WatchlistsModal({
     setNewRuleKeyword("");
   };
 
-  // Match active watchlists against current events
   const triggeredAlerts = events.flatMap((ev) =>
     watchlists
       .filter((wl) => {
@@ -72,154 +75,158 @@ export function WatchlistsModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-3xl rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-3xl rounded-md border border-[#E2E5E9] border-t-[3px] border-t-[#8A1538] bg-white shadow-xl max-h-[85vh] flex flex-col overflow-hidden text-[#181B20]">
+        <div className="flex items-center justify-between border-b border-[#E2E5E9] px-6 py-4 bg-[#F8F9FA]">
           <div>
-            <h3 className="text-base font-bold text-slate-100">
-              {locale === "ar"
-                ? "قوائم المراقبة والتنبيهات الفورية (Watchlists & Alerts)"
-                : "Watchlists & Real-Time Threat Alerts"}
+            <h3 className="text-sm font-bold text-[#181B20]">
+              {isAr
+                ? "قوائم المراقبة والتنبيهات الفورية (Watchlists)"
+                : "Watchlists & Automated Threat Alerts"}
             </h3>
-            <p className="text-xs text-slate-400 mt-1">
-              {locale === "ar"
-                ? "إعداد قواعد تنبيه مخصصة حسب الدولة، الكلمات المفتاحية، ودرجة الثقة"
-                : "Configure custom monitoring rules by country, keywords, severity, and confidence score"}
+            <p className="text-xs text-[#5E646E] mt-0.5">
+              {isAr
+                ? "إعداد قواعد مطابقة مخصصة حسب الدولة، الكلمات المفتاحية، ودرجة الثقة"
+                : "Configure custom monitoring rules by country, keywords, and confidence threshold"}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg border border-slate-700 px-3 py-1 text-sm text-slate-300 hover:bg-slate-800"
+            className="p-1.5 rounded-sm border border-[#E2E5E9] bg-white text-[#5E646E] hover:text-[#181B20] transition-colors"
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Create New Rule Form */}
-        <form
-          onSubmit={handleAddRule}
-          className="mt-4 grid grid-cols-1 sm:grid-cols-4 gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3"
-        >
-          <input
-            type="text"
-            value={newRuleName}
-            onChange={(e) => setNewRuleName(e.target.value)}
-            placeholder={
-              locale === "ar" ? "اسم قائمة المراقبة..." : "Watchlist name..."
-            }
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-100"
-          />
-          <input
-            type="text"
-            value={newRuleKeyword}
-            onChange={(e) => setNewRuleKeyword(e.target.value)}
-            placeholder={
-              locale === "ar"
-                ? "كلمات مفتاحية (RCE, SCADA)..."
-                : "Keywords (RCE, SCADA)..."
-            }
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-100"
-          />
-          <select
-            value={newRuleCountry}
-            onChange={(e) => setNewRuleCountry(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-100"
+        <div className="p-6 space-y-5 overflow-y-auto">
+          {/* Create New Rule Form */}
+          <form
+            onSubmit={handleAddRule}
+            className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 rounded-sm border border-[#E2E5E9] bg-[#F8F9FA] p-3"
           >
-            <option value="SA">SA - السعودية</option>
-            <option value="AE">AE - الإمارات</option>
-            <option value="EG">EG - مصر</option>
-            <option value="DE">DE - ألمانيا</option>
-            <option value="US">US - الولايات المتحدة</option>
-          </select>
-          <button
-            type="submit"
-            className="rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
-          >
-            {locale === "ar" ? "+ إضافة قاعدة مراقبة" : "+ Add Watchlist"}
-          </button>
-        </form>
-
-        {/* Active Watchlists */}
-        <div className="mt-4 space-y-2">
-          <h4 className="text-xs font-semibold text-slate-300">
-            {locale === "ar" ? "قواعد المراقبة المفعلة" : "Active Watchlist Rules"}
-          </h4>
-          {watchlists.map((wl) => (
-            <div
-              key={wl.id}
-              className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/80 px-4 py-2.5 text-xs"
+            <input
+              type="text"
+              value={newRuleName}
+              onChange={(e) => setNewRuleName(e.target.value)}
+              placeholder={
+                isAr ? "اسم قائمة المراقبة..." : "Watchlist rule name..."
+              }
+              className="rounded-sm border border-[#E2E5E9] bg-white px-3 py-1.5 text-xs text-[#181B20] focus:border-[#8A1538] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={newRuleKeyword}
+              onChange={(e) => setNewRuleKeyword(e.target.value)}
+              placeholder={
+                isAr ? "كلمات مفتاحية (RCE, SCADA)..." : "Keywords (RCE, SCADA)"
+              }
+              className="rounded-sm border border-[#E2E5E9] bg-white px-3 py-1.5 text-xs text-[#181B20] font-mono focus:border-[#8A1538] focus:outline-none"
+            />
+            <select
+              value={newRuleCountry}
+              onChange={(e) => setNewRuleCountry(e.target.value)}
+              className="rounded-sm border border-[#E2E5E9] bg-white px-3 py-1.5 text-xs text-[#181B20] font-mono focus:border-[#8A1538] focus:outline-none"
             >
-              <div>
-                <div className="font-semibold text-slate-100">
-                  {locale === "ar" ? wl.nameAr : wl.nameEn}
+              <option value="SA">SA - السعودية</option>
+              <option value="AE">AE - الإمارات</option>
+              <option value="EG">EG - مصر</option>
+              <option value="DE">DE - ألمانيا</option>
+              <option value="US">US - الولايات المتحدة</option>
+            </select>
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-1.5 rounded-sm bg-[#8A1538] hover:bg-[#6E102C] px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{isAr ? "إضافة قاعدة" : "Add Rule"}</span>
+            </button>
+          </form>
+
+          {/* Active Watchlists */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#5E646E]">
+              {isAr ? "قواعد المراقبة المفعلة" : "Configured Watchlist Rules"}
+            </h4>
+            {watchlists.map((wl) => (
+              <div
+                key={wl.id}
+                className="flex items-center justify-between rounded-sm border border-[#E2E5E9] bg-white px-4 py-2.5 text-xs"
+              >
+                <div>
+                  <div className="font-bold text-[#181B20]">
+                    {isAr ? wl.nameAr : wl.nameEn}
+                  </div>
+                  <div className="font-mono text-[11px] text-[#5E646E] mt-0.5">
+                    MIN_CONFIDENCE: {wl.minConfidence}% · ISO:{" "}
+                    {wl.countries?.join(", ") || "ALL"} · TAGS:{" "}
+                    {wl.keywords?.join(", ") || "ANY"}
+                  </div>
                 </div>
-                <div className="text-slate-400 mt-0.5">
-                  Min Confidence: {wl.minConfidence}% · Countries:{" "}
-                  {wl.countries?.join(", ") || "All"} · Keywords:{" "}
-                  {wl.keywords?.join(", ") || "Any"}
-                </div>
-              </div>
-              <button
-                onClick={() =>
-                  setWatchlists((prev) =>
-                    prev.map((item) =>
-                      item.id === wl.id
-                        ? { ...item, isActive: !item.isActive }
-                        : item
+                <button
+                  onClick={() =>
+                    setWatchlists((prev) =>
+                      prev.map((item) =>
+                        item.id === wl.id
+                          ? { ...item, isActive: !item.isActive }
+                          : item
+                      )
                     )
-                  )
-                }
-                className={`px-2.5 py-1 rounded border ${
-                  wl.isActive
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                    : "border-slate-700 bg-slate-800 text-slate-400"
-                }`}
-              >
-                {wl.isActive
-                  ? locale === "ar"
-                    ? "نشط"
-                    : "Active"
-                  : locale === "ar"
-                  ? "متوقف"
-                  : "Paused"}
-              </button>
-            </div>
-          ))}
-        </div>
-
-        {/* Triggered Alerts Feed */}
-        <div className="mt-5 space-y-2">
-          <h4 className="text-xs font-semibold text-amber-300">
-            {locale === "ar"
-              ? `التنبيهات المطابقة حالياً (${triggeredAlerts.length})`
-              : `Triggered Real-Time Alerts (${triggeredAlerts.length})`}
-          </h4>
-          {triggeredAlerts.map(({ wl, ev }, idx) => (
-            <div
-              key={`${wl.id}_${ev.id}_${idx}`}
-              className="flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-950/15 px-4 py-2.5 text-xs"
-            >
-              <div>
-                <span className="font-mono text-amber-300 me-2">
-                  [{ev.externalId}]
-                </span>
-                <span className="text-slate-100 font-medium">{ev.title}</span>
-                <div className="text-slate-400 mt-0.5">
-                  {locale === "ar" ? "قاعدة التنبيه:" : "Matched Rule:"}{" "}
-                  {locale === "ar" ? wl.nameAr : wl.nameEn}
-                </div>
+                  }
+                  className={`px-2.5 py-1 rounded-sm border font-mono text-[11px] font-semibold transition-colors ${
+                    wl.isActive
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                      : "border-gray-300 bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {wl.isActive
+                    ? isAr
+                      ? "نشط"
+                      : "ACTIVE"
+                    : isAr
+                    ? "متوقف"
+                    : "PAUSED"}
+                </button>
               </div>
-              <button
-                onClick={() => {
-                  onClose();
-                  onSelectEvent(ev);
-                }}
-                className="rounded bg-amber-500/20 border border-amber-500/40 px-2.5 py-1 text-amber-200 hover:bg-amber-500/30 shrink-0"
+            ))}
+          </div>
+
+          {/* Triggered Alerts Feed */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#8A1538]">
+              {isAr
+                ? `التنبيهات المطابقة حالياً (${triggeredAlerts.length})`
+                : `Matched Active Alerts (${triggeredAlerts.length})`}
+            </h4>
+            {triggeredAlerts.map(({ wl, ev }, idx) => (
+              <div
+                key={`${wl.id}_${ev.id}_${idx}`}
+                className="flex items-center justify-between rounded-sm border border-[#E2E5E9] border-s-[3px] border-s-[#8A1538] bg-[#F8F9FA] px-4 py-2.5 text-xs"
               >
-                {locale === "ar" ? "فحص الحدث" : "Inspect"}
-              </button>
-            </div>
-          ))}
+                <div>
+                  <span className="font-mono font-bold text-[#8A1538] me-2">
+                    [{ev.externalId}]
+                  </span>
+                  <span className="text-[#181B20] font-semibold">
+                    {ev.title}
+                  </span>
+                  <div className="text-[#5E646E] text-[11px] mt-0.5">
+                    {isAr ? "القاعدة المطابقة:" : "Matched Rule:"}{" "}
+                    {isAr ? wl.nameAr : wl.nameEn}
+                  </div>
+                </div>
+                <button
+                  onClick={() => {
+                    onClose();
+                    onSelectEvent(ev);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-sm bg-white border border-[#E2E5E9] hover:border-[#8A1538] px-2.5 py-1 text-[11px] font-medium text-[#181B20] shrink-0 transition-colors"
+                >
+                  <span>{isAr ? "فحص" : "Inspect"}</span>
+                  <ArrowUpRight className="w-3 h-3 text-[#8A1538]" />
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

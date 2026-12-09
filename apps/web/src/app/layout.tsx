@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "مرصد الاستخبارات المفتوحة السيبراني | OSINT Cyber Intelligence Dashboard",
+  title: "مرصد الاستخبارات المفتوحة السيبراني | OSINT Cyber Intelligence Platform",
   description:
-    "منصة مفتوحة المصدر تجمع بيانات الاستخبارات من المصادر المفتوحة المرخصة (OSINT) في لوحة تحكم تفاعلية واحدة مع خريطة وجدول زمني وجداول تحليلية.",
+    "منصة استخبارات المصادر المفتوحة المرخصة (OSINT) لتحليل المؤشرات السيبرانية والسياق الجغرافي والزمني.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ar" dir="rtl">
-      <body className="min-h-screen bg-[#070b14] text-slate-100 antialiased">
+      <body className="min-h-screen bg-[#F4F5F7] text-[#181B20] antialiased selection:bg-[#8A1538]/15 selection:text-[#8A1538]">
         {children}
       </body>
     </html>
