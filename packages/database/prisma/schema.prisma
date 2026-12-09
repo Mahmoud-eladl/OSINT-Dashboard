@@ -1,0 +1,153 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis, pg_trgm]
+}
+
+enum IntelCategory {
+  VULNERABILITY
+  MALICIOUS_IP
+  MALWARE_URL
+  EXPOSED_SERVICE
+  THREAT_ADVISORY
+  DARK_WEB_INTEL
+}
+
+enum SeverityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum UserRole {
+  VIEWER
+  ANALYST
+  ADMIN
+}
+
+model DataSource {
+  id                     String       @id @default(cuid())
+  slug                   String       @unique
+  nameAr                 String
+  nameEn                 String
+  descriptionAr          String
+  descriptionEn          String
+  licenseName            String
+  licenseUrl             String
+  homepageUrl            String
+  apiEndpoint            String
+  baseReliability        Float        @default(0.85)
+  rateLimitPerMin        Int          @default(20)
+  defaultIntervalMinutes Int          @default(15)
+  isEnabled              Boolean      @default(true)
+  lastSyncAt             DateTime?
+  lastSyncStatus         String       @default("IDLE")
+  totalIngested          Int          @default(0)
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+  events                 IntelEvent[]
+}
+
+model IntelEvent {
+  id                  String        @id @default(cuid())
+  externalId          String
+  sourceId            String
+  source              DataSource    @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  category            IntelCategory
+  severity            SeverityLevel
+  title               String
+  summaryAr           String?
+  summaryEn           String?
+
+  // المؤشرات التقنية والسيبرانية (Technical / Cyber IOCs)
+  cveId               String?
+  cvssScore           Float?
+  ipAddress           String?
+  domain              String?
+  url                 String?
+  asn                 String?
+  isp                 String?
+  openPorts           Int[]
+  tags                String[]
+
+  // الموقع الجغرافي (Geo-Intelligence)
+  countryCode         String?
+  countryNameAr       String?
+  countryNameEn       String?
+  cityName            String?
+  latitude            Float?
+  longitude           Float?
+
+  // التوقيت (Temporal Attributes)
+  occurredAt          DateTime
+  ingestedAt          DateTime      @default(now())
+
+  // الشفافية والمصداقية (Provenance & Confidence)
+  originalUrl         String
+  licenseName         String
+  licenseUrl          String
+  confidenceScore     Int
+  confidenceBreakdown Json
+  corroborationCount  Int           @default(1)
+  rawPayloadHash      String
+
+  alerts              AlertNotification[]
+
+  @@unique([sourceId, externalId])
+  @@index([category, severity, occurredAt(sort: Desc)])
+  @@index([countryCode, occurredAt(sort: Desc)])
+  @@index([confidenceScore(sort: Desc)])
+  @@index([ipAddress])
+  @@index([cveId])
+}
+
+model Watchlist {
+  id            String              @id @default(cuid())
+  nameAr        String
+  nameEn        String
+  isActive      Boolean             @default(true)
+  categories    IntelCategory[]
+  minSeverity   SeverityLevel       @default(HIGH)
+  minConfidence Int                 @default(70)
+  countries     String[]
+  keywords      String[]
+  cidrOrIpList  String[]
+  webhookUrl    String?
+  notifyInApp   Boolean             @default(true)
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  alerts        AlertNotification[]
+}
+
+model AlertNotification {
+  id          String     @id @default(cuid())
+  watchlistId String
+  watchlist   Watchlist  @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  eventId     String
+  event       IntelEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  isRead      Boolean    @default(false)
+  triggeredAt DateTime   @default(now())
+
+  @@index([isRead, triggeredAt(sort: Desc)])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorName  String
+  actorRole  UserRole
+  action     String
+  targetType String
+  targetId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+}

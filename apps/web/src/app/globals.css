@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background-color: #8A1538;
+  color: #1f2937;
+  font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+}
+
+.mol-maroon-bg {
+  background-color: #8A1538;
+  background-image:
+    radial-gradient(circle at 8% 30%, rgba(110, 12, 42, 0.85) 0%, transparent 45%),
+    radial-gradient(circle at 92% 70%, rgba(105, 10, 40, 0.9) 0%, transparent 50%),
+    repeating-linear-gradient(-28deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 48px);
+}

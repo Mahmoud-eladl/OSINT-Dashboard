@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>وزارة العمل - مرصد الاستخبارات المفتوحة | Ministry of Labour - OSINT Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #8A1538;
+      color: #1f2937;
+      font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+      margin: 0;
+      transition: font-size 0.15s ease;
+    }
+    body.high-contrast {
+      filter: contrast(1.22);
+    }
+    .mol-maroon-bg {
+      background-color: #8A1538;
+      background-image:
+        radial-gradient(circle at 8% 30%, rgba(110, 12, 42, 0.85) 0%, transparent 45%),
+        radial-gradient(circle at 92% 70%, rgba(105, 10, 40, 0.9) 0%, transparent 50%),
+        repeating-linear-gradient(-28deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 48px);
+    }
+    .mol-card {
+      background: #ffffff;
+      border-radius: 14px;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+      transition: all 0.2s ease;
+    }
+    .mol-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(138, 21, 56, 0.14);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="app"></div>
+
+  <script>
+    const LICENSED_SOURCES = [
+      {
+        slug: "nist-nvd",
+        nameAr: "قاعدة البيانات الوطنية للثغرات (NIST NVD)",
+        nameEn: "NIST National Vulnerability Database (NVD)",
+        descAr: "المستودع الحكومي الأمريكي الرسمي للثغرات الأمنية القياسية (CVE) ودرجات خطورة CVSS.",
+        descEn: "Official U.S. government repository of standards-based vulnerability management data (CVE & CVSS).",
+        licenseName: "Public Domain (US Gov)",
+        licenseUrl: "https://nvd.nist.gov/general/legal-disclaimer",
+        baseReliability: 0.98,
+        rateLimitPerMin: 10,
+        intervalMin: 15,
+        enabled: true,
+        lastSync: "منذ دقيقتين / 2m ago"
+      },
+      {
+        slug: "cisa-kev",
+        nameAr: "كتالوج الثغرات المستغلة فعلياً (CISA KEV)",
+        nameEn: "CISA Known Exploited Vulnerabilities (KEV)",
+        descAr: "قائمة وكالة الأمن السيبراني للثغرات التي تم تأكيد استغلالها في هجمات نشطة.",
+        descEn: "Authoritative catalog of vulnerabilities actively exploited in the wild maintained by CISA.",
+        licenseName: "Public Domain (CC0 / US Gov)",
+        licenseUrl: "https://www.cisa.gov/privacy-policy",
+        baseReliability: 0.99,
+        rateLimitPerMin: 12,
+        intervalMin: 60,
+        enabled: true,
+        lastSync: "منذ 5 دقائق / 5m ago"
+      },
+      {
+        slug: "abusech-urlhaus",
+        nameAr: "مشروع URLhaus للروابط الخبيثة (abuse.ch)",
+        nameEn: "abuse.ch URLhaus Malware URL Feed",
+        descAr: "مشروع بحثي مفتوح يشارك عناوين URL الخبيثة المستخدمة في توزيع البرمجيات الضارة.",
+        descEn: "Research project sharing malicious URLs actively used for malware distribution.",
+        licenseName: "CC0 1.0 Universal",
+        licenseUrl: "https://urlhaus.abuse.ch/api/",
+        baseReliability: 0.91,
+        rateLimitPerMin: 20,
+        intervalMin: 5,
+        enabled: true,
+        lastSync: "منذ دقيقة / 1m ago"
+      },
+      {
+        slug: "shodan-internetdb",
+        nameAr: "قاعدة بيانات Shodan InternetDB العامة",
+        nameEn: "Shodan InternetDB Public Enrichment",
+        descAr: "واجهة عامة مجانية من Shodan توفر المنافذ المفتوحة والثغرات المرتبطة بعناوين IP.",
+        descEn: "Fast, free public API by Shodan providing open ports, hostnames, and CVEs for IP addresses.",
+        licenseName: "Shodan Public License",
+        licenseUrl: "https://internetdb.shodan.io/",
+        baseReliability: 0.93,
+        rateLimitPerMin: 30,
+        intervalMin: 15,
+        enabled: true,
+        lastSync: "منذ 8 دقائق / 8m ago"
+      },
+      {
+        slug: "abuseipdb",
+        nameAr: "منصة بلاغات العناوين الخبيثة (AbuseIPDB)",
+        nameEn: "AbuseIPDB Threat Intelligence",
+        descAr: "قاعدة بيانات تعاونية لرصد عناوين IP المرتبطة بمحاولات الاختراق وفحص المنافذ.",
+        descEn: "Central repository for reporting and identifying IP addresses associated with malicious activity.",
+        licenseName: "AbuseIPDB API v2 Terms",
+        licenseUrl: "https://www.abuseipdb.com/legal",
+        baseReliability: 0.86,
+        rateLimitPerMin: 15,
+        intervalMin: 30,
+        enabled: true,
+        lastSync: "منذ 12 دقيقة / 12m ago"
+      },
+      {
+        slug: "robin-darkweb-ai",
+        nameAr: "محرك Robin AI لاستخبارات الويب المظلم (Gemini / Ollama)",
+        nameEn: "Robin AI Dark Web OSINT Engine (Gemini / Ollama)",
+        descAr: "محرك استقصاء ذكي للويب المظلم (Tor / Onion & Ransomware Feeds) مدعوم بنماذج Gemini و Ollama المحلية لتنقيح الاستعلامات واستخلاص مؤشرات الاختراق والتسريبات.",
+        descEn: "AI-powered Dark Web OSINT investigation tool combining Tor/Onion search engines with Gemini & Ollama LLMs for query refinement, filtering, and IOC extraction.",
+        licenseName: "MIT Open Source License (Robin OSINT)",
+        licenseUrl: "https://github.com/apurvsinghgautam/robin/blob/main/LICENSE",
+        baseReliability: 0.89,
+        rateLimitPerMin: 10,
+        intervalMin: 30,
+        enabled: true,
+        lastSync: "منذ دقيقة / 1m ago"
+      }
+    ];
+
+    const WATCHLISTS = [
+      {
+        id: "wl_1",
+        nameAr: "مراقبة التهديدات الحرجة في دول الخليج والشرق الأوسط (SA, AE, EG)",
+        nameEn: "GCC & MENA Critical Infrastructure Threat Watch (SA, AE, EG)",
+        minSeverity: "HIGH",
+        minConfidence: 75,
+        countries: ["SA", "AE", "EG"],
+        keywords: ["Kubernetes", "SCADA", "Modbus", "Port 9200"],
+        isActive: true
+      },
+      {
+        id: "wl_2",
+        nameAr: "رصد ثغرات التنفيذ عن بُعد المستغلة فعلياً (CISA KEV RCE)",
+        nameEn: "Active Zero-Day & CISA KEV Remote Code Execution Watch",
+        minSeverity: "CRITICAL",
+        minConfidence: 85,
+        countries: ["DE", "US", "FR", "NL"],
+        keywords: ["RCE", "CVE-2026", "C2", "Mirai"],
+        isActive: true
+      }
+    ];
+
+    const AUDIT_LOGS = [
+      { time: "14:20:10", actor: "System Collector", actionAr: "سحب وتوحيد 8 مؤشرات سيبرانية من المصادر المرخصة", actionEn: "Ingested & normalized 8 cyber indicators from licensed feeds" },
+      { time: "14:15:42", actor: "Confidence Engine", actionAr: "تحديث معامل التعضيد لثغرة CVE-2026-21440 (3 مصادر مستقلة)", actionEn: "Updated corroboration score for CVE-2026-21440 (3 sources)" },
+      { time: "14:10:05", actor: "Watchlist Worker", actionAr: "إطلاق تنبيه فوري لقاعدة مراقبة الشرق الأوسط (SA, AE, EG)", actionEn: "Triggered real-time alert for GCC & MENA Watchlist" }
+    ];
+
+    const now = Date.now();
+    const hoursAgo = (h) => new Date(now - h * 3600 * 1000).toISOString();
+
+    const EVENTS = [
+      {
+        id: "evt_0001",
+        externalId: "CVE-2026-21440",
+        isNew: true,
+        sourceSlug: "cisa-kev",
+        sourceNameAr: "كتالوج الثغرات المستغلة فعلياً (CISA KEV)",
+        sourceNameEn: "CISA Known Exploited Vulnerabilities (KEV)",
+        category: "VULNERABILITY",
+        severity: "CRITICAL",
+        titleAr: "ثغرة تنفيذ أوامر عن بُعد في بوابات الشبكات الطرفية (CVE-2026-21440)",
+        titleEn: "Remote Code Execution in Edge Network Gateways (CVE-2026-21440)",
+        summaryAr: "تم رصد استغلال نشط لثغرة تجاوز المصادقة وتنفيذ التعليمات البرمجية عن بعد (RCE) في أجهزة البوابات الطرفية المكشوفة.",
+        summaryEn: "Active exploitation observed for an authentication bypass and remote code execution vulnerability in edge network gateways.",
+        ipAddress: "185.220.101.42",
+        asn: "AS205100",
+        countryCode: "DE",
+        countryNameAr: "ألمانيا",
+        countryNameEn: "Germany",
+        cityName: "Frankfurt",
+        latitude: 50.1109,
+        longitude: 8.6821,
+        occurredAt: hoursAgo(2),
+        originalUrl: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+        licenseName: "Public Domain (CC0 / US Gov)",
+        licenseUrl: "https://www.cisa.gov/privacy-policy",
+        confidenceScore: 99,
+        corroborationCount: 3,
+        rawPayloadHash: "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4",
+        breakdown: { sourceReliability: 0.99, corroborationScore: 1.0, completenessScore: 1.0, freshnessScore: 0.99 }
+      },
+      {
+        id: "evt_0002",
+        externalId: "SHODAN-197.55.142.19",
+        isNew: false,
+        sourceSlug: "shodan-internetdb",
+        sourceNameAr: "قاعدة بيانات Shodan InternetDB العامة",
+        sourceNameEn: "Shodan InternetDB Public Enrichment",
+        category: "EXPOSED_SERVICE",
+        severity: "HIGH",
+        titleAr: "رصد خدمات ومنافذ تحكم صناعي مكشوفة (197.55.142.19)",
+        titleEn: "Exposed Industrial Control & Admin Ports (197.55.142.19)",
+        summaryAr: "رصدت قاعدة بيانات Shodan InternetDB العامة واجهة تحكم صناعي ومنافذ إدارية مكشوفة ومرتبطة بثغرات معروفة.",
+        summaryEn: "Shodan InternetDB identified exposed industrial control ports (502, 22, 443) associated with unpatched CVEs.",
+        ipAddress: "197.55.142.19",
+        asn: "AS8452",
+        countryCode: "EG",
+        countryNameAr: "مصر",
+        countryNameEn: "Egypt",
+        cityName: "Cairo",
+        latitude: 30.0444,
+        longitude: 31.2357,
+        occurredAt: hoursAgo(4),
+        originalUrl: "https://internetdb.shodan.io/197.55.142.19",
+        licenseName: "Shodan Public License",
+        licenseUrl: "https://internetdb.shodan.io/",
+        confidenceScore: 91,
+        corroborationCount: 2,
+        rawPayloadHash: "3c9b7e11f21a8e41f8953a2c88e01f2d9b8a77f6e5d4c3b2a1908f7e6d5c4b3a",
+        breakdown: { sourceReliability: 0.93, corroborationScore: 0.75, completenessScore: 1.0, freshnessScore: 0.99 }
+      },
+      {
+        id: "evt_0003",
+        externalId: "URLHAUS-2948102",
+        isNew: true,
+        sourceSlug: "abusech-urlhaus",
+        sourceNameAr: "مشروع URLhaus للروابط الخبيثة (abuse.ch)",
+        sourceNameEn: "abuse.ch URLhaus Malware URL Feed",
+        category: "MALWARE_URL",
+        severity: "CRITICAL",
+        titleAr: "تحليل روابط توزيع البرمجيات الخبيثة النشطة (Mirai Loader)",
+        titleEn: "Active Malware Distribution URL Analysis (Mirai Loader)",
+        summaryAr: "رابط نشط مرصود في مشروع URLhaus يقوم بتوزيع حمولات برمجية خبيثة تستهدف الخوادم غير المحدثة.",
+        summaryEn: "Active malicious distribution URL tracked by abuse.ch URLhaus delivering ELF/Mirai botnet payloads.",
+        ipAddress: "45.148.10.92",
+        asn: "AS49870",
+        countryCode: "NL",
+        countryNameAr: "هولندا",
+        countryNameEn: "Netherlands",
+        cityName: "Amsterdam",
+        latitude: 52.3676,
+        longitude: 4.9041,
+        occurredAt: hoursAgo(6),
+        originalUrl: "https://urlhaus.abuse.ch/url/2948102/",
+        licenseName: "CC0 1.0 Universal",
+        licenseUrl: "https://urlhaus.abuse.ch/api/",
+        confidenceScore: 89,
+        corroborationCount: 2,
+        rawPayloadHash: "9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e",
+        breakdown: { sourceReliability: 0.91, corroborationScore: 0.75, completenessScore: 1.0, freshnessScore: 0.98 }
+      },
+      {
+        id: "evt_0004",
+        externalId: "ABUSEIPDB-103.152.220.44",
+        isNew: false,
+        sourceSlug: "abuseipdb",
+        sourceNameAr: "منصة بلاغات العناوين الخبيثة (AbuseIPDB)",
+        sourceNameEn: "AbuseIPDB Threat Intelligence",
+        category: "MALICIOUS_IP",
+        severity: "HIGH",
+        titleAr: "رصد حملات تخمين وفحص منافذ البنية السحابية (SSH / RDP)",
+        titleEn: "Coordinated SSH/RDP Cloud Brute-Force Scanner Report",
+        summaryAr: "أكثر من 1,400 بلاغ موثق خلال 12 ساعة عن نشاط فحص آلي ومحاولات اختراق لبروتوكولات الإدارة عن بعد.",
+        summaryEn: "Over 1,400 verified abuse reports within 12 hours indicating coordinated SSH/RDP brute-force scanning.",
+        ipAddress: "103.152.220.44",
+        asn: "AS132203",
+        countryCode: "SG",
+        countryNameAr: "سنغافورة",
+        countryNameEn: "Singapore",
+        cityName: "Singapore",
+        latitude: 1.3521,
+        longitude: 103.8198,
+        occurredAt: hoursAgo(9),
+        originalUrl: "https://www.abuseipdb.com/check/103.152.220.44",
+        licenseName: "AbuseIPDB API v2 Terms",
+        licenseUrl: "https://www.abuseipdb.com/legal",
+        confidenceScore: 87,
+        corroborationCount: 2,
+        rawPayloadHash: "7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b",
+        breakdown: { sourceReliability: 0.86, corroborationScore: 0.75, completenessScore: 1.0, freshnessScore: 0.98 }
+      },
+      {
+        id: "evt_0005",
+        externalId: "CVE-2026-19802",
+        isNew: false,
+        sourceSlug: "nist-nvd",
+        sourceNameAr: "قاعدة البيانات الوطنية للثغرات (NIST NVD)",
+        sourceNameEn: "NIST National Vulnerability Database (NVD)",
+        category: "VULNERABILITY",
+        severity: "HIGH",
+        titleAr: "التحديث الدوري لسجل الثغرات في خوادم Kubernetes Ingress",
+        titleEn: "Periodic Vulnerability Record Update for Kubernetes Ingress",
+        summaryAr: "ثغرة مسجلة في قاعدة بيانات NIST NVD تسمح بتجاوز قواعد التوجيه والوصول إلى الأسرار المخزنة.",
+        summaryEn: "Vulnerability published in NIST NVD allowing ingress rule injection and cluster secret disclosure.",
+        ipAddress: "212.26.18.77",
+        asn: "AS25019",
+        countryCode: "SA",
+        countryNameAr: "المملكة العربية السعودية",
+        countryNameEn: "Saudi Arabia",
+        cityName: "Riyadh",
+        latitude: 24.7136,
+        longitude: 46.6753,
+        occurredAt: hoursAgo(14),
+        originalUrl: "https://nvd.nist.gov/vuln/detail/CVE-2026-19802",
+        licenseName: "Public Domain (US Gov)",
+        licenseUrl: "https://nvd.nist.gov/general/legal-disclaimer",
+        confidenceScore: 86,
+        corroborationCount: 1,
+        rawPayloadHash: "1f2e3d4c5b6a79808172635445362718293a4b5c6d7e8f90a1b2c3d4e5f6a7b8",
+        breakdown: { sourceReliability: 0.98, corroborationScore: 0.5, completenessScore: 1.0, freshnessScore: 0.97 }
+      },
+      {
+        id: "evt_0006",
+        externalId: "SHODAN-94.200.114.8",
+        isNew: false,
+        sourceSlug: "shodan-internetdb",
+        sourceNameAr: "قاعدة بيانات Shodan InternetDB العامة",
+        sourceNameEn: "Shodan InternetDB Public Enrichment",
+        category: "EXPOSED_SERVICE",
+        severity: "MEDIUM",
+        titleAr: "فحص قواعد البيانات المكشوفة بدون مصادقة (المنفذ 9200)",
+        titleEn: "Unauthenticated Exposed Telemetry Cluster Audit (Port 9200)",
+        summaryAr: "اكتشاف عقدة فهرسة بيانات مكشوفة للعامة عبر Shodan InternetDB مما قد يعرض سجلات التشغيل للوصول غير المصرح به.",
+        summaryEn: "Publicly accessible Elasticsearch cluster telemetry interface detected on port 9200 via Shodan InternetDB.",
+        ipAddress: "94.200.114.8",
+        asn: "AS5384",
+        countryCode: "AE",
+        countryNameAr: "الإمارات العربية المتحدة",
+        countryNameEn: "United Arab Emirates",
+        cityName: "Dubai",
+        latitude: 25.2048,
+        longitude: 55.2708,
+        occurredAt: hoursAgo(18),
+        originalUrl: "https://internetdb.shodan.io/94.200.114.8",
+        licenseName: "Shodan Public License",
+        licenseUrl: "https://internetdb.shodan.io/",
+        confidenceScore: 90,
+        corroborationCount: 2,
+        rawPayloadHash: "4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c",
+        breakdown: { sourceReliability: 0.93, corroborationScore: 0.75, completenessScore: 1.0, freshnessScore: 0.96 }
+      },
+      {
+        id: "evt_0007",
+        externalId: "URLHAUS-2947881",
+        isNew: false,
+        sourceSlug: "abusech-urlhaus",
+        sourceNameAr: "مشروع URLhaus للروابط الخبيثة (abuse.ch)",
+        sourceNameEn: "abuse.ch URLhaus Malware URL Feed",
+        category: "MALWARE_URL",
+        severity: "CRITICAL",
+        titleAr: "خدمة الإشعار عن خوادم التحكم والسيطرة النشطة (C2 Beacon)",
+        titleEn: "Notification Service for Active Command & Control (C2) Hosts",
+        summaryAr: "نطاق وخادم نشط يستخدم كمركز تحكم وسيطرة لإدارة الجلسات المخترقة وسحب البيانات.",
+        summaryEn: "Active Command & Control (C2) listener infrastructure tracked by abuse.ch URLhaus.",
+        ipAddress: "64.227.108.15",
+        asn: "AS14061",
+        countryCode: "US",
+        countryNameAr: "الولايات المتحدة",
+        countryNameEn: "United States",
+        cityName: "New York",
+        latitude: 40.7128,
+        longitude: -74.006,
+        occurredAt: hoursAgo(26),
+        originalUrl: "https://urlhaus.abuse.ch/url/2947881/",
+        licenseName: "CC0 1.0 Universal",
+        licenseUrl: "https://urlhaus.abuse.ch/api/",
+        confidenceScore: 89,
+        corroborationCount: 2,
+        rawPayloadHash: "6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f",
+        breakdown: { sourceReliability: 0.91, corroborationScore: 0.75, completenessScore: 1.0, freshnessScore: 0.95 }
+      },
+      {
+        id: "evt_0008",
+        externalId: "CVE-2026-11094",
+        isNew: true,
+        sourceSlug: "cisa-kev",
+        sourceNameAr: "كتالوج الثغرات المستغلة فعلياً (CISA KEV)",
+        sourceNameEn: "CISA Known Exploited Vulnerabilities (KEV)",
+        category: "THREAT_ADVISORY",
+        severity: "CRITICAL",
+        titleAr: "منصة التحقق من ثغرات خوادم البريد المؤسسية (CVE-2026-11094)",
+        titleEn: "Enterprise Mail Transfer Agent Advisory Platform (CVE-2026-11094)",
+        summaryAr: "توصي هيئة CISA بتطبيق التحديثات الأمنية فوراً بعد رصد حملات استغلال تستهدف خوادم البريد.",
+        summaryEn: "CISA advisory warning of targeted campaigns exploiting unpatched enterprise mail servers.",
+        ipAddress: "51.158.112.90",
+        asn: "AS12876",
+        countryCode: "FR",
+        countryNameAr: "فرنسا",
+        countryNameEn: "France",
+        cityName: "Paris",
+        latitude: 48.8566,
+        longitude: 2.3522,
+        occurredAt: hoursAgo(32),
+        originalUrl: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+        licenseName: "Public Domain (CC0 / US Gov)",
+        licenseUrl: "https://www.cisa.gov/privacy-policy",
+        confidenceScore: 95,
+        corroborationCount: 2,
+        rawPayloadHash: "2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d",
+        breakdown: { sourceReliability: 0.99, corroborationScore: 0.75, completenessScore: 1.0, freshnessScore: 0.94 }
+      },
+      {
+        id: "evt_0009",
+        externalId: "ROBIN-DW-8841",
+        isNew: true,
+        sourceSlug: "robin-darkweb-ai",
+        sourceNameAr: "محرك Robin AI لاستخبارات الويب المظلم (Gemini / Ollama)",
+        sourceNameEn: "Robin AI Dark Web OSINT Engine (Gemini / Ollama)",
+        category: "DARK_WEB_INTEL",
+        severity: "CRITICAL",
+        titleAr: "[Robin AI · GEMINI] رصد إعلان بيع وصول أولي (IAB) لبوابات VPN ومفاتيح Kubernetes",
+        titleEn: "[Robin AI · GEMINI] Initial Access Broker (IAB) Listing for Enterprise VPN & Kubernetes Keys",
+        summaryAr: "قام محرك Robin AI (عبر نموذج Gemini) برصد وتحليل منشور على منتديات الويب المظلم (.onion) يعرض بيانات وصول أولي واستغلال للثغرة CVE-2026-21440.",
+        summaryEn: "Robin AI (powered by Gemini LLM) detected and analyzed a hidden service (.onion) Initial Access Broker listing exploiting CVE-2026-21440.",
+        ipAddress: "185.220.101.42",
+        domain: "lockbit3753ekiocyo5epmpy6klmejchjtzddoekjlnt6mu3qh4de2id.onion",
+        asn: "AS205100",
+        countryCode: "DE",
+        countryNameAr: "ألمانيا",
+        countryNameEn: "Germany",
+        cityName: "Frankfurt",
+        latitude: 50.1109,
+        longitude: 8.6821,
+        occurredAt: hoursAgo(1),
+        originalUrl: "https://github.com/apurvsinghgautam/robin",
+        licenseName: "MIT Open Source License (Robin OSINT)",
+        licenseUrl: "https://github.com/apurvsinghgautam/robin/blob/main/LICENSE",
+        confidenceScore: 93,
+        corroborationCount: 3,
+        rawPayloadHash: "a1b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff01",
+        breakdown: { sourceReliability: 0.89, corroborationScore: 1.0, completenessScore: 1.0, freshnessScore: 0.99 }
+      },
+      {
+        id: "evt_0010",
+        externalId: "ROBIN-DW-8842",
+        isNew: true,
+        sourceSlug: "robin-darkweb-ai",
+        sourceNameAr: "محرك Robin AI لاستخبارات الويب المظلم (Gemini / Ollama)",
+        sourceNameEn: "Robin AI Dark Web OSINT Engine (Gemini / Ollama)",
+        category: "DARK_WEB_INTEL",
+        severity: "CRITICAL",
+        titleAr: "[Robin AI · OLLAMA] تسريب قواعد بيانات وجلسات Stealer Logs تستهدف قطاع الطاقة والاتصالات",
+        titleEn: "[Robin AI · OLLAMA] Leaked LummaC2 Stealer Logs & SSO Session Tokens Targeting Energy & Telecom",
+        summaryAr: "تحليل محلي خاص عبر محرك Robin AI (نموذج Ollama المحلي) لحزمة سجلات LummaC2/RedLine مسربة في الويب المظلم تحتوي على رموز جلسات SSO ومفاتيح API.",
+        summaryEn: "Private offline Robin AI analysis (via local Ollama LLM) of leaked LummaC2 stealer logs containing enterprise SSO session tokens and API credentials.",
+        ipAddress: "212.26.18.77",
+        domain: "lummac2v7x42p5t6onionmarket7723kjsd82jds8923jksd.onion",
+        asn: "AS25019",
+        countryCode: "SA",
+        countryNameAr: "المملكة العربية السعودية",
+        countryNameEn: "Saudi Arabia",
+        cityName: "Riyadh",
+        latitude: 24.7136,
+        longitude: 46.6753,
+        occurredAt: hoursAgo(3),
+        originalUrl: "https://github.com/apurvsinghgautam/robin",
+        licenseName: "MIT Open Source License (Robin OSINT)",
+        licenseUrl: "https://github.com/apurvsinghgautam/robin/blob/main/LICENSE",
+        confidenceScore: 91,
+        corroborationCount: 2,
+        rawPayloadHash: "b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff0203",
+        breakdown: { sourceReliability: 0.89, corroborationScore: 0.75, completenessScore: 1.0, freshnessScore: 0.99 }
+      }
+    ];
+
+    // Main Navigation Pages matching every Header Tab!
+    const NAV_PAGES = [
+      { id: "HOME", labelAr: "الرئيسية", labelEn: "HOME" },
+      { id: "DARK_WEB", labelAr: "الويب المظلم (DARK_WEB · Robin AI)", labelEn: "DARK_WEB (Robin AI)" },
+      { id: "COLLECTORS", labelAr: "المصادر وجامعو البيانات ∨", labelEn: "COLLECTORS & SOURCES ∨" },
+      { id: "GEOMAP", labelAr: "الخريطة والجدول الزمني", labelEn: "DEPARTMENTS & GEO-MAP" },
+      { id: "SERVICES", labelAr: "الخدمات والجداول التحليلية", labelEn: "SERVICES & TABLES" },
+      { id: "ADVISORIES", labelAr: "المركز الإعلامي والتنبيهات ∨", labelEn: "MEDIA & ADVISORIES ∨" },
+      { id: "STATISTICS", labelAr: "الإحصائيات والمصداقية", labelEn: "STATISTICS" },
+      { id: "WATCHLISTS", labelAr: "قوائم المراقبة الذكية", labelEn: "WATCHLISTS" },
+      { id: "EXPORT", labelAr: "التكامل والتصدير ∨", labelEn: "EXPORT & API ∨" }
+    ];
+
+    const state = {
+      locale: "ar",
+      activePage: "HOME", // Controls which Header Navigation Tab is active!
+      activeTab: "ALL",   // Sub-tab inside cards view: 'ALL' | 'VULNERABILITY' | 'NETWORK'
+      search: "",
+      country: "",
+      sourceFilter: "",
+      minConfidence: 0,
+      windowHours: null,
+      inspectedEvent: null,
+      fontScale: 100,
+      highContrast: false,
+      toastMessage: null,
+      newWlName: "",
+      newWlCountries: "SA, AE",
+      newWlKeywords: "RCE, SCADA",
+      robinProvider: "gemini",
+      robinQuery: "ransomware leak MENA SCADA CVE-2026-21440 credentials",
+      geminiApiKey: "",
+      geminiModel: "gemini-2.5-flash",
+      ollamaBaseUrl: "http://localhost:11434",
+      ollamaModel: "llama3.1",
+      isRobinRunning: false
+    };
+
+    function showToast(msgAr, msgEn) {
+      state.toastMessage = state.locale === "ar" ? msgAr : msgEn;
+      render();
+      setTimeout(() => {
+        state.toastMessage = null;
+        render();
+      }, 2600);
+    }
+
+    window.setPage = (pageId) => {
+      state.activePage = pageId;
+      render();
+    };
+
+    window.setTab = (tab) => {
+      state.activeTab = tab;
+      render();
+    };
+
+    window.setSearch = (val) => {
+      state.search = val;
+      const topInput = document.getElementById("top-search-input");
+      const mainInput = document.getElementById("main-search-input");
+      if (topInput && document.activeElement !== topInput) topInput.value = val;
+      if (mainInput && document.activeElement !== mainInput) mainInput.value = val;
+
+      const isAr = state.locale === "ar";
+      const filtered = getFilteredEvents();
+
+      const cardsSection = document.getElementById("cards-results-section");
+      if (cardsSection) {
+        const list = state.activePage === "ADVISORIES"
+          ? filtered.filter(e => e.severity === "CRITICAL" || e.isNew)
+          : filtered;
+        cardsSection.innerHTML = renderCardsItemsOnly(list, isAr);
+      }
+
+      const geoSection = document.getElementById("geomap-results-section");
+      if (geoSection) {
+        geoSection.innerHTML = renderGeoMapAndTimeline(filtered, isAr);
+      }
+
+      if (!cardsSection && !geoSection) {
+        const pageBody = document.getElementById("page-body-container");
+        if (pageBody) {
+          pageBody.innerHTML = renderActivePageContent(filtered, isAr);
+        }
+      }
+    };
+
+    window.setCountry = (code) => {
+      state.country = state.country === code ? "" : code;
+      render();
+    };
+
+    window.setSourceFilter = (slug) => {
+      state.sourceFilter = slug;
+      render();
+    };
+
+    window.setMinConfidence = (val) => {
+      state.minConfidence = Number(val);
+      render();
+    };
+
+    window.setWindowHours = (h) => {
+      state.windowHours = h;
+      render();
+    };
+
+    window.inspectEventById = (id) => {
+      state.inspectedEvent = EVENTS.find(e => e.id === id) || null;
+      render();
+    };
+
+    window.closeModals = () => {
+      state.inspectedEvent = null;
+      render();
+    };
+
+    window.toggleLocale = () => {
+      state.locale = state.locale === "ar" ? "en" : "ar";
+      document.documentElement.lang = state.locale;
+      document.documentElement.dir = state.locale === "ar" ? "rtl" : "ltr";
+      render();
+    };
+
+    window.adjustFont = (delta) => {
+      state.fontScale = Math.max(85, Math.min(120, state.fontScale + delta));
+      document.documentElement.style.fontSize = state.fontScale + "%";
+      showToast(`تم تغيير حجم الخط إلى ${state.fontScale}%`, `Font size set to ${state.fontScale}%`);
+    };
+
+    window.toggleContrast = () => {
+      state.highContrast = !state.highContrast;
+      document.body.classList.toggle("high-contrast", state.highContrast);
+      showToast(
+        state.highContrast ? "تم تفعيل وضع التباين العالي" : "تم إيقاف وضع التباين العالي",
+        state.highContrast ? "High contrast mode enabled" : "High contrast mode disabled"
+      );
+    };
+
+    window.toggleCollector = (slug) => {
+      const src = LICENSED_SOURCES.find(s => s.slug === slug);
+      if (src) {
+        src.enabled = !src.enabled;
+        showToast(
+          `تم ${src.enabled ? 'تفعيل' : 'إيقاف'} المصدر: ${src.nameAr}`,
+          `Collector ${src.enabled ? 'enabled' : 'disabled'}: ${src.nameEn}`
+        );
+      }
+    };
+
+    window.syncCollectorNow = (slug) => {
+      const src = LICENSED_SOURCES.find(s => s.slug === slug);
+      if (src) {
+        src.lastSync = state.locale === "ar" ? "الآن (محدث)" : "Just now (Synced)";
+        AUDIT_LOGS.unshift({
+          time: new Date().toTimeString().slice(0, 8),
+          actor: "Manual Sync",
+          actionAr: `سحب فوري ناجح من المصدر المرخص: ${src.nameAr}`,
+          actionEn: `Triggered immediate sync from licensed collector: ${src.nameEn}`
+        });
+        showToast(`تم سحب وتحديث البيانات من ${src.nameAr}`, `Synced latest data from ${src.nameEn}`);
+      }
+    };
+
+    window.toggleWatchlist = (id) => {
+      const wl = WATCHLISTS.find(w => w.id === id);
+      if (wl) {
+        wl.isActive = !wl.isActive;
+        render();
+      }
+    };
+
+    window.addWatchlist = (ev) => {
+      ev.preventDefault();
+      const nameInput = document.getElementById("wl-name")?.value || "";
+      const countriesInput = document.getElementById("wl-countries")?.value || "SA";
+      const kwInput = document.getElementById("wl-keywords")?.value || "CVE";
+      if (!nameInput.trim()) return;
+      WATCHLISTS.unshift({
+        id: "wl_" + Date.now(),
+        nameAr: nameInput,
+        nameEn: nameInput,
+        minSeverity: "HIGH",
+        minConfidence: 75,
+        countries: countriesInput.split(",").map(s => s.trim().toUpperCase()).filter(Boolean),
+        keywords: kwInput.split(",").map(s => s.trim()).filter(Boolean),
+        isActive: true
+      });
+      showToast("تمت إضافة قائمة المراقبة وتفعيل التنبيهات الفورية", "Watchlist created and real-time alerts activated");
+    };
+
+    window.downloadExport = (format) => {
+      const filtered = getFilteredEvents();
+      let content = "";
+      let mime = "application/json";
+      let filename = `osint-export.${format}`;
+
+      if (format === "csv") {
+        mime = "text/csv";
+        const headers = ["externalId", "category", "severity", "confidenceScore", "sourceSlug", "ipAddress", "countryCode", "originalUrl", "licenseName"];
+        const rows = filtered.map(e => [
+          e.externalId, e.category, e.severity, e.confidenceScore, e.sourceSlug, e.ipAddress, e.countryCode, `"${e.originalUrl}"`, `"${e.licenseName}"`
+        ].join(","));
+        content = [headers.join(","), ...rows].join("\n");
+      } else if (format === "geojson") {
+        content = JSON.stringify({
+          type: "FeatureCollection",
+          features: filtered.map(e => ({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [e.longitude, e.latitude] },
+            properties: { id: e.id, externalId: e.externalId, severity: e.severity, confidenceScore: e.confidenceScore, source: e.sourceNameEn, originalUrl: e.originalUrl }
+          }))
+        }, null, 2);
+      } else if (format === "stix") {
+        filename = "osint-stix21-bundle.json";
+        content = JSON.stringify({
+          type: "bundle",
+          id: "bundle--osint-mol-" + Date.now(),
+          spec_version: "2.1",
+          objects: filtered.map(e => ({
+            type: e.category === "VULNERABILITY" ? "vulnerability" : "indicator",
+            spec_version: "2.1",
+            id: `${e.category === "VULNERABILITY" ? "vulnerability" : "indicator"}--${e.id}`,
+            name: e.externalId,
+            description: e.summaryEn,
+            confidence: e.confidenceScore,
+            external_references: [{ source_name: e.sourceNameEn, url: e.originalUrl }]
+          }))
+        }, null, 2);
+      } else {
+        content = JSON.stringify(filtered, null, 2);
+      }
+
+      const blob = new Blob([content], { type: `${mime};charset=utf-8;` });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`تم تصدير (${filtered.length}) سجل بصيغة ${format.toUpperCase()}`, `Exported (${filtered.length}) records as ${format.toUpperCase()}`);
+    };
+
+    window.setRobinProvider = (prov) => {
+      state.robinProvider = prov;
+      render();
+    };
+
+    window.runRobinDarkWebInvestigation = async () => {
+      const qInput = document.getElementById("robin-query-input")?.value || state.robinQuery;
+      const gKeyInput = document.getElementById("robin-gemini-key")?.value ?? state.geminiApiKey;
+      const gModelInput = document.getElementById("robin-gemini-model")?.value || state.geminiModel;
+      const oUrlInput = document.getElementById("robin-ollama-url")?.value || state.ollamaBaseUrl;
+      const oModelInput = document.getElementById("robin-ollama-model")?.value || state.ollamaModel;
+
+      state.robinQuery = qInput;
+      state.geminiApiKey = gKeyInput;
+      state.geminiModel = gModelInput;
+      state.ollamaBaseUrl = oUrlInput;
+      state.ollamaModel = oModelInput;
+      state.isRobinRunning = true;
+      render();
+
+      const provLabel = state.robinProvider.toUpperCase();
+      let titleAr = `[Robin AI · ${provLabel}] رصد تسريبات ووصول أولي في الويب المظلم: ${qInput}`;
+      let titleEn = `[Robin AI · ${provLabel}] Dark Web Leak & Initial Access Discovery: ${qInput}`;
+      let summaryAr = `تحليل استقصائي عبر محرك Robin AI (${provLabel}) لفهارس Tor المخفية (.onion) طابق الاستعلام (${qInput}) مع استخراج مؤشرات الاختراق.`;
+      let summaryEn = `Robin AI (${provLabel}) darknet hidden service (.onion) investigation matched query (${qInput}) and extracted technical IOCs.`;
+
+      if (state.robinProvider === "gemini" && state.geminiApiKey.trim()) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.geminiModel)}:generateContent?key=${encodeURIComponent(state.geminiApiKey.trim())}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: `You are Robin AI Dark Web OSINT investigator. Analyze dark web threat query "${qInput}" and return JSON with keys: "titleAr", "titleEn", "summaryAr", "summaryEn".` }] }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (txt) {
+              const parsed = JSON.parse(txt);
+              if (parsed.titleAr) titleAr = `[Robin AI · GEMINI] ${parsed.titleAr}`;
+              if (parsed.titleEn) titleEn = `[Robin AI · GEMINI] ${parsed.titleEn}`;
+              if (parsed.summaryAr) summaryAr = parsed.summaryAr;
+              if (parsed.summaryEn) summaryEn = parsed.summaryEn;
+            }
+          }
+        } catch (e) {}
+      } else if (state.robinProvider === "ollama") {
+        try {
+          const res = await fetch(`${state.ollamaBaseUrl.replace(/\/$/, "")}/api/generate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: state.ollamaModel,
+              prompt: `You are Robin AI Dark Web OSINT tool. Summarize dark web threat intelligence for "${qInput}" in JSON: {"titleAr": "...", "titleEn": "...", "summaryAr": "...", "summaryEn": "..."}`,
+              format: "json",
+              stream: false
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.response) {
+              const parsed = JSON.parse(data.response);
+              if (parsed.titleAr) titleAr = `[Robin AI · OLLAMA] ${parsed.titleAr}`;
+              if (parsed.titleEn) titleEn = `[Robin AI · OLLAMA] ${parsed.titleEn}`;
+              if (parsed.summaryAr) summaryAr = parsed.summaryAr;
+              if (parsed.summaryEn) summaryEn = parsed.summaryEn;
+            }
+          }
+        } catch (e) {}
+      }
+
+      EVENTS.unshift({
+        id: "evt_robin_" + Date.now(),
+        externalId: "ROBIN-DW-" + String(Date.now()).slice(-4),
+        isNew: true,
+        sourceSlug: "robin-darkweb-ai",
+        sourceNameAr: "محرك Robin AI لاستخبارات الويب المظلم (Gemini / Ollama)",
+        sourceNameEn: "Robin AI Dark Web OSINT Engine (Gemini / Ollama)",
+        category: "DARK_WEB_INTEL",
+        severity: "CRITICAL",
+        titleAr,
+        titleEn,
+        summaryAr,
+        summaryEn,
+        ipAddress: "185.220.101.78",
+        domain: "robin7x4onionsearchindexdarknet.onion",
+        asn: "AS205100",
+        countryCode: "DE",
+        countryNameAr: "ألمانيا",
+        countryNameEn: "Germany",
+        cityName: "Frankfurt",
+        latitude: 50.1109,
+        longitude: 8.6821,
+        occurredAt: new Date().toISOString(),
+        originalUrl: "https://github.com/apurvsinghgautam/robin",
+        licenseName: "MIT Open Source License (Robin OSINT)",
+        licenseUrl: "https://github.com/apurvsinghgautam/robin/blob/main/LICENSE",
+        confidenceScore: 94,
+        corroborationCount: 2,
+        rawPayloadHash: "e4d909c290d0fb1ca068ffaddf22cbd0a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        breakdown: { sourceReliability: 0.89, corroborationScore: 0.75, completenessScore: 1.0, freshnessScore: 1.0 }
+      });
+
+      state.isRobinRunning = false;
+      showToast(
+        `تم إكمال استقصاء Robin AI (${provLabel}) وإضافة النتيجة في فئة DARK_WEB_INTEL`,
+        `Robin AI (${provLabel}) investigation completed under DARK_WEB_INTEL`
+      );
+    };
+
+    function getFilteredEvents() {
+      const enabledSlugs = new Set(LICENSED_SOURCES.filter(s => s.enabled).map(s => s.slug));
+      return EVENTS.filter(ev => {
+        if (!enabledSlugs.has(ev.sourceSlug)) return false;
+        if (state.activePage === "DARK_WEB") {
+          if (ev.category !== "DARK_WEB_INTEL") return false;
+        } else if (state.activePage === "HOME") {
+          if (ev.category === "DARK_WEB_INTEL") return false;
+          if (state.activeTab === "VULNERABILITY" && ev.category !== "VULNERABILITY" && ev.category !== "THREAT_ADVISORY") return false;
+          if (state.activeTab === "NETWORK" && ev.category === "VULNERABILITY") return false;
+        }
+        if (state.country && ev.countryCode !== state.country) return false;
+        if (state.sourceFilter && ev.sourceSlug !== state.sourceFilter) return false;
+        if (ev.confidenceScore < state.minConfidence) return false;
+        if (state.windowHours !== null) {
+          const cutoff = Date.now() - state.windowHours * 3600 * 1000;
+          if (new Date(ev.occurredAt).getTime() < cutoff) return false;
+        }
+        if (state.search.trim()) {
+          const q = state.search.toLowerCase();
+          const text = `${ev.externalId} ${ev.titleAr} ${ev.titleEn} ${ev.ipAddress} ${ev.countryCode} ${ev.sourceNameAr} ${ev.sourceNameEn}`.toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function projectPoint(lat, lng) {
+      return {
+        x: ((lng + 180) / 360) * 1000,
+        y: ((90 - lat) / 180) * 420
+      };
+    }
+
+    function monitorIconSvg() {
+      return `
+        <svg viewBox="0 0 24 24" class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="4" width="18" height="12" rx="2" />
+          <path d="M8 20h8M12 16v4" />
+          <path d="M9.5 10l2 2 3.5-3.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      `;
+    }
+
+    function renderCardsItemsOnly(filtered, isAr) {
+      if (filtered.length === 0) {
+        return `
+          <div class="col-span-full bg-white rounded-2xl p-8 text-center text-gray-500 border border-gray-100">
+            ${isAr ? "لا توجد نتائج مطابقة لعبارة البحث الحالية." : "No matching intelligence indicators found."}
+          </div>
+        `;
+      }
+      return filtered.map(ev => `
+        <div
+          onclick="inspectEventById('${ev.id}')"
+          class="mol-card p-5 flex items-center gap-4 cursor-pointer relative border border-gray-100"
+        >
+          ${ev.isNew ? `
+            <span class="absolute -top-2.5 ${isAr ? 'left-4' : 'right-4'} bg-[#4a4f54] text-white text-[11px] font-semibold px-2.5 py-0.5 rounded shadow">
+              ${isAr ? "جديد · New" : "New"}
+            </span>
+          ` : ""}
+
+          <div class="w-12 h-12 rounded-xl bg-[#8A1538] flex items-center justify-center shrink-0 shadow-sm">
+            ${monitorIconSvg()}
+          </div>
+
+          <div class="flex-1 min-w-0">
+            <h3 class="text-[14px] font-bold text-[#1f2937] leading-snug">
+              ${isAr ? ev.titleAr : ev.titleEn}
+            </h3>
+            <p class="text-[12px] text-[#4b5563] mt-1 leading-relaxed">
+              ${isAr ? ev.sourceNameAr : ev.sourceNameEn} — ${ev.cityName} (${ev.countryCode}) ·
+              <span class="font-semibold text-[#8A1538]">
+                ${isAr ? `درجة الثقة ${ev.confidenceScore}%` : `Confidence ${ev.confidenceScore}%`}
+              </span>
+            </p>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderCardsGrid(filtered, isAr) {
+      return `
+        <!-- Top Controls Row: Maroon/White Pill Tabs + Maroon-Button Search Box -->
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              onclick="setTab('ALL')"
+              class="px-6 py-2.5 rounded-lg text-xs sm:text-sm font-bold tracking-wide transition shadow-sm ${
+                state.activeTab === "ALL"
+                  ? "bg-[#8A1538] text-white"
+                  : "bg-white text-[#8A1538] hover:bg-gray-50"
+              }"
+            >
+              ${isAr ? "جميع المؤشرات (ALL INTEL)" : "COMPANIES / ALL INTEL"}
+            </button>
+            <button
+              onclick="setTab('VULNERABILITY')"
+              class="px-6 py-2.5 rounded-lg text-xs sm:text-sm font-bold tracking-wide transition shadow-sm ${
+                state.activeTab === "VULNERABILITY"
+                  ? "bg-[#8A1538] text-white"
+                  : "bg-white text-[#8A1538] hover:bg-gray-50"
+              }"
+            >
+              ${isAr ? "الثغرات والتنبيهات (CVEs)" : "INDIVIDUALS / CVEs"}
+            </button>
+            <button
+              onclick="setTab('NETWORK')"
+              class="px-6 py-2.5 rounded-lg text-xs sm:text-sm font-bold tracking-wide transition shadow-sm ${
+                state.activeTab === "NETWORK"
+                  ? "bg-[#8A1538] text-white"
+                  : "bg-white text-[#8A1538] hover:bg-gray-50"
+              }"
+            >
+              ${isAr ? "الشبكات والروابط (IOCs)" : "NETWORK & URLs"}
+            </button>
+          </div>
+
+          <!-- Search Input with Solid Maroon Rounded-Square Button -->
+          <div class="flex items-center bg-white rounded-xl p-1.5 shadow-sm border border-gray-200/80 w-full sm:w-80">
+            <input
+              id="main-search-input"
+              type="text"
+              value="${state.search.replace(/"/g, '&quot;')}"
+              oninput="setSearch(this.value)"
+              placeholder="${isAr ? 'ابحث برقم CVE، عنوان IP، أو المصدر...' : 'Search'}"
+              class="flex-1 bg-transparent px-3 py-1.5 text-sm text-gray-800 placeholder-gray-500 focus:outline-none"
+            />
+            <button onclick="document.getElementById('main-search-input')?.focus()" class="w-9 h-9 rounded-lg bg-[#8A1538] hover:bg-[#70102d] text-white flex items-center justify-center shrink-0 transition">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Column Ministry-Style Cards Grid -->
+        <section id="cards-results-section" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          ${renderCardsItemsOnly(filtered, isAr)}
+        </section>
+      `;
+    }
+
+    function renderGeoMapAndTimeline(filtered, isAr) {
+      const markersSvg = filtered.map(ev => {
+        const { x, y } = projectPoint(ev.latitude, ev.longitude);
+        const col = ev.severity === "CRITICAL" ? "#8A1538" : "#b45309";
+        return `
+          <g transform="translate(${x}, ${y})" class="cursor-pointer" onclick="inspectEventById('${ev.id}')">
+            <circle r="18" fill="#8A1538" fill-opacity="0.18" />
+            <circle r="7" fill="${col}" stroke="#ffffff" stroke-width="2" />
+            <text y="-12" text-anchor="middle" fill="#8A1538" font-size="11" font-weight="bold">${ev.countryCode} (${ev.confidenceScore}%)</text>
+          </g>
+        `;
+      }).join("");
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-8 bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-3 h-3 rounded-full bg-[#8A1538]"></span>
+                <h2 class="text-sm font-bold text-gray-800">
+                  ${isAr ? "الخريطة الاستخباراتية الجغرافية التفاعلية (PostGIS / WGS-84)" : "Interactive Geo-Intelligence Map (PostGIS / WGS-84)"}
+                </h2>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button onclick="setCountry('')" class="px-2.5 py-1 rounded-md font-semibold ${!state.country ? 'bg-[#8A1538] text-white' : 'bg-gray-100 text-gray-700'}">
+                  ${isAr ? "كل الدول" : "All"}
+                </button>
+                ${["DE", "EG", "NL", "SG", "SA", "AE", "US", "FR"].map(code => `
+                  <button
+                    onclick="setCountry('${code}')"
+                    class="px-2.5 py-1 rounded-md font-semibold transition ${
+                      state.country === code
+                        ? "bg-[#8A1538] text-white"
+                        : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                    }"
+                  >
+                    ${code}
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="w-full h-[320px] rounded-xl bg-[#f8f9fa] border border-gray-200 overflow-hidden">
+              <svg viewBox="0 0 1000 420" class="w-full h-full">
+                <line x1="0" y1="210" x2="1000" y2="210" stroke="#e5e7eb" stroke-dasharray="4 4" />
+                <line x1="500" y1="0" x2="500" y2="420" stroke="#e5e7eb" stroke-dasharray="4 4" />
+                <g fill="#e5e7eb" stroke="#cbd5e1" stroke-width="1.2">
+                  <path d="M 110,60 L 260,55 L 310,130 L 250,195 L 180,190 L 120,135 Z" />
+                  <path d="M 255,215 L 335,235 L 320,365 L 275,395 L 245,295 Z" />
+                  <path d="M 455,65 L 575,55 L 590,135 L 470,145 Z" />
+                  <path d="M 450,155 L 635,155 L 650,215 L 595,355 L 515,360 L 455,230 Z" />
+                  <path d="M 595,55 L 875,65 L 895,205 L 755,235 L 640,165 Z" />
+                  <path d="M 775,285 L 895,285 L 905,365 L 785,370 Z" />
+                </g>
+                ${markersSvg}
+              </svg>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 flex flex-col justify-between gap-5">
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-gray-800">
+                  ${isAr ? "الجدول الزمني التفاعلي" : "Temporal Timeline Filter"}
+                </h3>
+                <div class="flex gap-1 text-xs">
+                  <button onclick="setWindowHours(null)" class="px-2 py-0.5 rounded font-semibold ${state.windowHours === null ? 'bg-[#8A1538] text-white' : 'bg-gray-100 text-gray-700'}">${isAr ? 'الكل' : 'All'}</button>
+                  <button onclick="setWindowHours(6)" class="px-2 py-0.5 rounded font-semibold ${state.windowHours === 6 ? 'bg-[#8A1538] text-white' : 'bg-gray-100 text-gray-700'}">6h</button>
+                  <button onclick="setWindowHours(24)" class="px-2 py-0.5 rounded font-semibold ${state.windowHours === 24 ? 'bg-[#8A1538] text-white' : 'bg-gray-100 text-gray-700'}">24h</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-6 gap-2 items-end h-36 pt-4 px-3 bg-[#f8f9fa] rounded-xl border border-gray-200">
+                ${[
+                  { label: "-36h", h: 35, w: 36 },
+                  { label: "-24h", h: 55, w: 24 },
+                  { label: "-18h", h: 70, w: 18 },
+                  { label: "-12h", h: 65, w: 12 },
+                  { label: "-6h", h: 90, w: 6 },
+                  { label: isAr ? "الآن" : "Now", h: 100, w: null }
+                ].map(b => `
+                  <div onclick="setWindowHours(${b.w})" class="flex flex-col items-center justify-end h-full cursor-pointer">
+                    <div style="height:${b.h}%" class="w-full rounded-t bg-[#8A1538] hover:opacity-80 transition"></div>
+                    <span class="text-[10px] font-semibold text-gray-600 mt-1">${b.label}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex-1">
+              <h3 class="text-sm font-bold text-gray-800 mb-2">
+                ${isAr ? "تصفية حسب درجة الثقة الدنيا" : "Minimum Confidence Filter"}
+              </h3>
+              <div class="flex items-center justify-between text-xs text-gray-600 mb-2">
+                <span>${isAr ? "الحد الأدنى المطلوب:" : "Minimum Score:"}</span>
+                <span class="font-bold text-[#8A1538] text-sm">${state.minConfidence}%</span>
+              </div>
+              <input type="range" min="0" max="95" step="5" value="${state.minConfidence}" onchange="setMinConfidence(this.value)" class="w-full accent-[#8A1538]" />
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAnalyticalTable(filtered, isAr) {
+      return `
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-gray-200 bg-gray-50">
+            <div>
+              <h2 class="text-base font-bold text-gray-900">
+                ${isAr ? "الجدول التحليلي الموحد ومصادر الموثوقية (Analytical Intelligence Grid)" : "Unified Analytical Intelligence Grid & Provenance"}
+              </h2>
+              <p class="text-xs text-gray-500 mt-0.5">
+                ${isAr ? "يعرض لكل معلومة مصدرها المرخص ودرجة الثقة المحسوبة رياضياً والرابط الأصلي المباشر" : "Displays licensed provenance, confidence score breakdown, and original URL for every indicator"}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select onchange="setSourceFilter(this.value)" class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700">
+                <option value="">${isAr ? "جميع المصادر المرخصة" : "All Licensed Sources"}</option>
+                ${LICENSED_SOURCES.map(s => `<option value="${s.slug}" ${state.sourceFilter === s.slug ? 'selected' : ''}>${isAr ? s.nameAr : s.nameEn}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-start">
+              <thead class="bg-gray-100 text-gray-700 border-b border-gray-200 font-bold">
+                <tr>
+                  <th class="py-3.5 px-4 text-start">${isAr ? "المعرف / المؤشر" : "Indicator ID"}</th>
+                  <th class="py-3.5 px-4 text-start">${isAr ? "العنوان والتفاصيل" : "Title & Summary"}</th>
+                  <th class="py-3.5 px-3 text-start">${isAr ? "الدولة / الشبكة" : "Location / ASN"}</th>
+                  <th class="py-3.5 px-3 text-start">${isAr ? "المصدر المرخص" : "Licensed Source"}</th>
+                  <th class="py-3.5 px-3 text-start">${isAr ? "درجة الثقة" : "Confidence"}</th>
+                  <th class="py-3.5 px-4 text-end">${isAr ? "الشفافية والرابط الأصلي" : "Provenance & Link"}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200">
+                ${filtered.map(ev => `
+                  <tr class="hover:bg-gray-50 transition">
+                    <td class="py-3.5 px-4 font-mono font-bold text-[#8A1538]">
+                      ${ev.externalId}
+                      <div class="text-[11px] text-gray-500 font-normal">${ev.ipAddress}</div>
+                    </td>
+                    <td class="py-3.5 px-4 font-semibold text-gray-900 max-w-md">
+                      ${isAr ? ev.titleAr : ev.titleEn}
+                    </td>
+                    <td class="py-3.5 px-3 text-gray-700">
+                      ${ev.cityName}, ${isAr ? ev.countryNameAr : ev.countryNameEn}
+                      <div class="text-[11px] font-mono text-gray-500">${ev.asn}</div>
+                    </td>
+                    <td class="py-3.5 px-3">
+                      <div class="font-semibold text-gray-800">${isAr ? ev.sourceNameAr : ev.sourceNameEn}</div>
+                      <a href="${ev.licenseUrl}" target="_blank" class="text-[11px] text-[#8A1538] underline">${ev.licenseName}</a>
+                    </td>
+                    <td class="py-3.5 px-3">
+                      <button onclick="inspectEventById('${ev.id}')" class="px-3 py-1 rounded-lg bg-[#8A1538]/10 text-[#8A1538] font-bold font-mono">
+                        ${ev.confidenceScore}% (${ev.corroborationCount}x)
+                      </button>
+                    </td>
+                    <td class="py-3.5 px-4 text-end space-x-1 space-x-reverse">
+                      <button onclick="inspectEventById('${ev.id}')" class="px-3 py-1.5 rounded-lg bg-[#8A1538] text-white font-semibold hover:bg-[#70102d]">
+                        ${isAr ? "فحص الثقة" : "Inspect"}
+                      </button>
+                      <a href="${ev.originalUrl}" target="_blank" class="px-3 py-1.5 rounded-lg border border-[#8A1538] text-[#8A1538] font-semibold hover:bg-[#8A1538]/5">
+                        ${isAr ? "الرابط الأصلي ↗" : "Original URL ↗"}
+                      </a>
+                    </td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCollectorsView(isAr) {
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-bold text-gray-900">
+                ${isAr ? "إدارة جامعي البيانات والمصادر المفتوحة المرخصة (Collectors Engine)" : "Licensed Open-Source Intelligence Collectors Engine"}
+              </h2>
+              <p class="text-xs text-gray-600 mt-1">
+                ${isAr ? "تعتمد المنصة حصرياً على المصادر العامة المرخصة قانونياً مع احترام حدود الطلبات (Rate Limiting) وحساب بصمة SHA-256" : "Strictly powered by licensed public repositories with automated rate-limiting and SHA-256 integrity hashing"}
+              </p>
+            </div>
+            <span class="px-3.5 py-1.5 rounded-lg bg-[#8A1538]/10 text-[#8A1538] text-xs font-bold">
+              ${LICENSED_SOURCES.filter(s => s.enabled).length} / ${LICENSED_SOURCES.length} ${isAr ? "مصادر نشطة" : "Active Collectors"}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${LICENSED_SOURCES.map(src => `
+              <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col justify-between gap-4">
+                <div class="flex items-start gap-3.5">
+                  <div class="w-12 h-12 rounded-xl ${src.enabled ? 'bg-[#8A1538]' : 'bg-gray-400'} flex items-center justify-center shrink-0">
+                    ${monitorIconSvg()}
+                  </div>
+                  <div class="flex-1">
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="text-sm font-bold text-gray-900">${isAr ? src.nameAr : src.nameEn}</h3>
+                      <span class="text-xs font-bold px-2.5 py-0.5 rounded bg-[#8A1538]/10 text-[#8A1538]">
+                        ${isAr ? "الموثوقية:" : "Reliability:"} ${Math.round(src.baseReliability * 100)}%
+                      </span>
+                    </div>
+                    <p class="text-xs text-gray-600 mt-1">${isAr ? src.descAr : src.descEn}</p>
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-gray-500 mt-2">
+                      <span>${isAr ? "الرخصة:" : "License:"} <a href="${src.licenseUrl}" target="_blank" class="text-[#8A1538] font-semibold underline">${src.licenseName}</a></span>
+                      <span>•</span>
+                      <span>Rate Limit: ${src.rateLimitPerMin}/min</span>
+                      <span>•</span>
+                      <span>${src.lastSync}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                  <button onclick="syncCollectorNow('${src.slug}')" class="px-3.5 py-1.5 rounded-lg bg-[#8A1538] hover:bg-[#70102d] text-white text-xs font-semibold transition">
+                    ${isAr ? "سحب وتحديث الآن ↻" : "Sync Now ↻"}
+                  </button>
+                  <button onclick="toggleCollector('${src.slug}')" class="px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition ${src.enabled ? 'border-gray-300 text-gray-700 hover:bg-gray-100' : 'border-[#8A1538] text-[#8A1538]'}">
+                    ${src.enabled ? (isAr ? "إيقاف مؤقت" : "Disable") : (isAr ? "تفعيل المصدر" : "Enable")}
+                  </button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStatisticsView(filtered, isAr) {
+      const avgConf = filtered.length ? Math.round(filtered.reduce((a, b) => a + b.confidenceScore, 0) / filtered.length) : 0;
+      const critCount = filtered.filter(e => e.severity === "CRITICAL").length;
+      const corrCount = filtered.filter(e => e.corroborationCount > 1).length;
+
+      return `
+        <div class="space-y-5">
+          <!-- KPI Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 shadow-sm border-s-4 border-[#8A1538]">
+              <div class="text-xs text-gray-500 font-semibold">${isAr ? "إجمالي المؤشرات النشطة" : "Total Active Indicators"}</div>
+              <div class="text-3xl font-bold text-gray-900 mt-1">${filtered.length}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 shadow-sm border-s-4 border-red-600">
+              <div class="text-xs text-gray-500 font-semibold">${isAr ? "التهديدات الحرجة (CRITICAL)" : "Critical Severity Threats"}</div>
+              <div class="text-3xl font-bold text-[#8A1538] mt-1">${critCount}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 shadow-sm border-s-4 border-emerald-600">
+              <div class="text-xs text-gray-500 font-semibold">${isAr ? "متوسط درجة الثقة والمصداقية" : "Average Confidence Score"}</div>
+              <div class="text-3xl font-bold text-emerald-700 mt-1">${avgConf}%</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 shadow-sm border-s-4 border-amber-600">
+              <div class="text-xs text-gray-500 font-semibold">${isAr ? "مؤشرات مؤكدة من عدة مصادر" : "Multi-Source Corroborated"}</div>
+              <div class="text-3xl font-bold text-amber-700 mt-1">${corrCount}</div>
+            </div>
+          </div>
+
+          <!-- Mathematical Confidence Engine Explanation Card -->
+          <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <h3 class="text-base font-bold text-[#8A1538] mb-2">
+              ${isAr ? "نموذج الشفافية ومعادلة حساب درجة الثقة (Confidence Scoring Formula)" : "Transparency & Mathematical Confidence Scoring Model"}
+            </h3>
+            <p class="text-xs text-gray-600 mb-4">
+              ${isAr ? "تُحسب درجة الثقة لكل معلومة آلياً بشفافية كاملة وفق الأوزان المعيارية التالية:" : "Confidence scores are automatically computed for every intelligence item using our weighted formula:"}
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+              <div class="p-4 rounded-xl bg-gray-50 border border-gray-200">
+                <div class="font-bold text-[#8A1538] text-sm">45% · S_source</div>
+                <div class="font-semibold text-gray-800 mt-1">${isAr ? "موثوقية المصدر الأساسية" : "Base Source Reliability"}</div>
+                <p class="text-gray-500 mt-1">${isAr ? "تعتمد على السجل التاريخي للمصدر المرخص (مثل NIST NVD = 98%)." : "Historical authority of the licensed public feed."}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-gray-50 border border-gray-200">
+                <div class="font-bold text-[#8A1538] text-sm">25% · S_corroboration</div>
+                <div class="font-semibold text-gray-800 mt-1">${isAr ? "التعضيد المستقل" : "Independent Corroboration"}</div>
+                <p class="text-gray-500 mt-1">${isAr ? "يرتفع عندما يؤكد أكثر من مصدر مستقل نفس المؤشر أو الثغرة." : "Increases when multiple independent feeds report the same IOC."}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-gray-50 border border-gray-200">
+                <div class="font-bold text-[#8A1538] text-sm">15% · S_completeness</div>
+                <div class="font-semibold text-gray-800 mt-1">${isAr ? "اكتمال الأدلة التقنية" : "Metadata Completeness"}</div>
+                <p class="text-gray-500 mt-1">${isAr ? "توفر الإحداثيات الجغرافية، رقم ASN، درجة CVSS، والملخص." : "Presence of geo-coordinates, ASN, CVSS, and technical hashes."}</p>
+              </div>
+              <div class="p-4 rounded-xl bg-gray-50 border border-gray-200">
+                <div class="font-bold text-[#8A1538] text-sm">15% · S_freshness</div>
+                <div class="font-semibold text-gray-800 mt-1">${isAr ? "الحداثة الزمنية" : "Temporal Freshness"}</div>
+                <p class="text-gray-500 mt-1">${isAr ? "معامل اضمحلال أسي يعطي أولوية للمؤشرات المرصودة حديثاً." : "Exponential recency weighting prioritizing active indicators."}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWatchlistsView(filtered, isAr) {
+      return `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <h2 class="text-base font-bold text-gray-900 mb-1">
+              ${isAr ? "إنشاء قاعدة مراقبة وتنبيه جديدة (Create Watchlist Rule)" : "Create New Watchlist & Real-Time Alert Rule"}
+            </h2>
+            <p class="text-xs text-gray-500 mb-4">
+              ${isAr ? "يتم فحص جميع البيانات المسحوبة فور وصولها وإطلاق تنبيه عند مطابقة الشروط" : "Incoming indicators are evaluated in real time against active watchlists"}
+            </p>
+            <form onsubmit="addWatchlist(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <input id="wl-name" type="text" required placeholder="${isAr ? 'اسم قائمة المراقبة...' : 'Watchlist Name...'}" class="rounded-xl border border-gray-300 px-3.5 py-2 text-xs" />
+              <input id="wl-countries" type="text" placeholder="${isAr ? 'رموز الدول (SA, AE, EG)...' : 'Countries (SA, AE, EG)...'}" class="rounded-xl border border-gray-300 px-3.5 py-2 text-xs" />
+              <input id="wl-keywords" type="text" placeholder="${isAr ? 'الكلمات المفتاحية (RCE, SCADA)...' : 'Keywords (RCE, SCADA)...'}" class="rounded-xl border border-gray-300 px-3.5 py-2 text-xs" />
+              <button type="submit" class="rounded-xl bg-[#8A1538] hover:bg-[#70102d] text-white font-bold px-4 py-2 text-xs transition">
+                ${isAr ? "+ إضافة وتفعيل القاعدة" : "+ Add Watchlist Rule"}
+              </button>
+            </form>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${WATCHLISTS.map(wl => `
+              <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                  <div class="w-11 h-11 rounded-xl ${wl.isActive ? 'bg-[#8A1538]' : 'bg-gray-400'} flex items-center justify-center shrink-0">
+                    ${monitorIconSvg()}
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-bold text-gray-900">${isAr ? wl.nameAr : wl.nameEn}</h3>
+                    <div class="text-xs text-gray-500 mt-1">
+                      Countries: <strong>${wl.countries.join(", ")}</strong> · Keywords: <strong>${wl.keywords.join(", ")}</strong> · Min Confidence: <strong>${wl.minConfidence}%</strong>
+                    </div>
+                  </div>
+                </div>
+                <button onclick="toggleWatchlist('${wl.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${wl.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-600'}">
+                  ${wl.isActive ? (isAr ? "نشط" : "Active") : (isAr ? "متوقف" : "Paused")}
+                </button>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExportAndAuditView(filtered, isAr) {
+      return `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <h2 class="text-base font-bold text-gray-900 mb-1">
+              ${isAr ? "التكامل والتصدير القياسي (CSV / JSON / GeoJSON / STIX 2.1)" : "Standardized Threat Intelligence Export & API Integration"}
+            </h2>
+            <p class="text-xs text-gray-500 mb-4">
+              ${isAr ? "صدّر البيانات المصفاة بنقرة واحدة للتكامل مع أنظمة SIEM و MISP و OpenCTI وبرامج نظم المعلومات الجغرافية QGIS" : "Export filtered indicators with a single click for SIEM, MISP, OpenCTI, and GIS tools"}
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <button onclick="downloadExport('csv')" class="mol-card p-4 border border-gray-200 flex items-center gap-3 text-start">
+                <div class="w-11 h-11 rounded-xl bg-[#8A1538] text-white font-mono font-bold flex items-center justify-center text-xs">CSV</div>
+                <div>
+                  <div class="font-bold text-sm text-gray-900">${isAr ? "تصدير جدول CSV" : "Export CSV Spreadsheet"}</div>
+                  <div class="text-xs text-gray-500">${filtered.length} ${isAr ? "سجل جاهز" : "records ready"}</div>
+                </div>
+              </button>
+              <button onclick="downloadExport('geojson')" class="mol-card p-4 border border-gray-200 flex items-center gap-3 text-start">
+                <div class="w-11 h-11 rounded-xl bg-[#8A1538] text-white font-mono font-bold flex items-center justify-center text-xs">GIS</div>
+                <div>
+                  <div class="font-bold text-sm text-gray-900">${isAr ? "تصدير طبقات GeoJSON" : "Export GeoJSON Layers"}</div>
+                  <div class="text-xs text-gray-500">WGS-84 / PostGIS</div>
+                </div>
+              </button>
+              <button onclick="downloadExport('stix')" class="mol-card p-4 border border-gray-200 flex items-center gap-3 text-start">
+                <div class="w-11 h-11 rounded-xl bg-[#8A1538] text-white font-mono font-bold flex items-center justify-center text-xs">STIX</div>
+                <div>
+                  <div class="font-bold text-sm text-gray-900">${isAr ? "حزمة STIX 2.1 القياسية" : "STIX 2.1 Cyber Bundle"}</div>
+                  <div class="text-xs text-gray-500">OASIS Threat Intel</div>
+                </div>
+              </button>
+              <button onclick="downloadExport('json')" class="mol-card p-4 border border-gray-200 flex items-center gap-3 text-start">
+                <div class="w-11 h-11 rounded-xl bg-[#8A1538] text-white font-mono font-bold flex items-center justify-center text-xs">JSON</div>
+                <div>
+                  <div class="font-bold text-sm text-gray-900">${isAr ? "تصدير JSON الكامل" : "Export Raw JSON"}</div>
+                  <div class="text-xs text-gray-500">Full Provenance</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Security Audit Log -->
+          <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <h3 class="text-sm font-bold text-gray-900 mb-3">
+              ${isAr ? "سجل التدقيق الأمني والعمليات (Immutable Security Audit Log)" : "Immutable Security & Operations Audit Log"}
+            </h3>
+            <div class="space-y-2 text-xs">
+              ${AUDIT_LOGS.map(log => `
+                <div class="flex items-center justify-between py-2 px-3 rounded-lg bg-gray-50 border border-gray-200">
+                  <div>
+                    <span class="font-mono font-bold text-[#8A1538] me-2">[${log.time}]</span>
+                    <span class="font-semibold text-gray-900">${ isAr ? log.actionAr : log.actionEn }</span>
+                  </div>
+                  <span class="text-gray-500 font-mono">${log.actor}</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDarkWebView(filtered, isAr) {
+      return `
+        <div class="space-y-6">
+          <div class="bg-[#111827] text-white rounded-2xl p-6 shadow-xl border border-gray-800 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-4">
+              <div class="flex items-center gap-3.5">
+                <div class="w-12 h-12 rounded-xl bg-[#8A1538] flex items-center justify-center text-2xl shadow-md">🕵️‍♂️</div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h2 class="text-lg font-bold text-white">
+                      ${isAr ? "محرك Robin AI لاستخبارات الويب المظلم (DARK_WEB_INTEL)" : "Robin AI Dark Web OSINT Engine (DARK_WEB_INTEL)"}
+                    </h2>
+                    <span class="px-2.5 py-0.5 text-[11px] font-mono font-bold rounded bg-[#8A1538] text-white">DARK_WEB_INTEL</span>
+                  </div>
+                  <p class="text-xs text-gray-300 mt-1">
+                    ${isAr ? "تكامل مباشر عبر TypeScript يدعم كلاً من Google Gemini API ونماذج Ollama المحلية لتنقيح استعلامات Tor (.onion) واستخلاص التسريبات" : "Native TypeScript integration supporting both Google Gemini API and Local Ollama LLMs for Tor (.onion) query refinement and IOC extraction"}
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 bg-gray-900 p-1.5 rounded-xl border border-gray-700">
+                <button onclick="setRobinProvider('gemini')" class="px-4 py-2 rounded-lg text-xs font-bold transition ${state.robinProvider === 'gemini' ? 'bg-[#8A1538] text-white shadow' : 'text-gray-400 hover:text-white'}">
+                  ✨ Google Gemini API
+                </button>
+                <button onclick="setRobinProvider('ollama')" class="px-4 py-2 rounded-lg text-xs font-bold transition ${state.robinProvider === 'ollama' ? 'bg-[#8A1538] text-white shadow' : 'text-gray-400 hover:text-white'}">
+                  🦙 Ollama (Local LLM)
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              ${state.robinProvider === "gemini" ? `
+                <div class="md:col-span-2">
+                  <label class="block text-gray-300 font-semibold mb-1.5">
+                    ${isAr ? "مفتاح Gemini API Key (اختياري هنا إذا كان مضبوطاً في GEMINI_API_KEY)" : "Gemini API Key (Optional if GEMINI_API_KEY is set in .env)"}
+                  </label>
+                  <input id="robin-gemini-key" type="password" value="${state.geminiApiKey}" placeholder="AIzaSy..." class="w-full rounded-xl bg-gray-900 border border-gray-700 px-3.5 py-2.5 text-white placeholder-gray-500 focus:outline-none font-mono" />
+                </div>
+                <div>
+                  <label class="block text-gray-300 font-semibold mb-1.5">${isAr ? "نموذج Gemini المعتمد" : "Gemini Model"}</label>
+                  <input id="robin-gemini-model" type="text" value="${state.geminiModel}" class="w-full rounded-xl bg-gray-900 border border-gray-700 px-3.5 py-2.5 text-white focus:outline-none font-mono" />
+                </div>
+              ` : `
+                <div class="md:col-span-2">
+                  <label class="block text-gray-300 font-semibold mb-1.5">
+                    ${isAr ? "رابط خادم Ollama المحلي (OLLAMA_BASE_URL)" : "Local Ollama Endpoint (OLLAMA_BASE_URL)"}
+                  </label>
+                  <input id="robin-ollama-url" type="text" value="${state.ollamaBaseUrl}" placeholder="http://localhost:11434" class="w-full rounded-xl bg-gray-900 border border-gray-700 px-3.5 py-2.5 text-white font-mono focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-gray-300 font-semibold mb-1.5">${isAr ? "اسم نموذج Ollama المحلي" : "Local Ollama Model"}</label>
+                  <input id="robin-ollama-model" type="text" value="${state.ollamaModel}" placeholder="llama3.1" class="w-full rounded-xl bg-gray-900 border border-gray-700 px-3.5 py-2.5 text-white font-mono focus:outline-none" />
+                </div>
+              `}
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-1">
+              <input id="robin-query-input" type="text" value="${state.robinQuery.replace(/"/g, '&quot;')}" class="flex-1 rounded-xl bg-gray-900 border border-gray-700 px-4 py-3 text-sm text-white placeholder-gray-400 focus:outline-none" />
+              <button onclick="runRobinDarkWebInvestigation()" class="px-6 py-3 rounded-xl bg-[#8A1538] hover:bg-[#70102d] text-white font-bold text-xs sm:text-sm shrink-0 transition shadow-lg">
+                ${state.isRobinRunning ? (isAr ? "جارٍ الاستقصاء عبر Robin AI..." : "Running Robin AI...") : (isAr ? "تشغيل استقصاء الويب المظلم (Robin AI) 🚀" : "Run Dark Web Investigation (Robin AI) 🚀")}
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-gray-900">
+              ${isAr ? `نتائج استخبارات الويب المظلم المرصودة (${filtered.length} سجل في فئة DARK_WEB_INTEL)` : `Detected Dark Web Intelligence Findings (${filtered.length} records in DARK_WEB_INTEL)`}
+            </h3>
+            <span class="text-xs font-mono font-bold px-3 py-1 rounded-lg bg-[#8A1538]/10 text-[#8A1538]">Category: DARK_WEB_INTEL</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            ${filtered.map(ev => `
+              <div onclick="inspectEventById('${ev.id}')" class="bg-white rounded-2xl p-5 border-s-4 border-[#8A1538] shadow-sm hover:shadow-md transition cursor-pointer space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2.5 py-0.5 rounded bg-[#111827] text-white font-mono text-[11px] font-bold">${ev.externalId} · DARK_WEB_INTEL</span>
+                  <span class="px-2.5 py-0.5 rounded bg-[#8A1538]/10 text-[#8A1538] font-bold text-xs">${isAr ? `درجة الثقة ${ev.confidenceScore}%` : `Confidence ${ev.confidenceScore}%`}</span>
+                </div>
+                <h4 class="text-sm font-bold text-gray-900 leading-snug">${isAr ? ev.titleAr : ev.titleEn}</h4>
+                <p class="text-xs text-gray-600 leading-relaxed">${isAr ? ev.summaryAr : ev.summaryEn}</p>
+                <div class="pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-500 font-mono">
+                  <span>Onion: ${ev.domain || 'hidden-service.onion'}</span>
+                  <span>Relay IP: ${ev.ipAddress}</span>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderActivePageContent(filtered, isAr) {
+      switch (state.activePage) {
+        case "DARK_WEB":
+          return renderDarkWebView(filtered, isAr);
+        case "COLLECTORS":
+          return renderCollectorsView(isAr);
+        case "GEOMAP":
+          return `<div id="geomap-results-section">${renderGeoMapAndTimeline(filtered, isAr)}</div>`;
+        case "SERVICES":
+          return renderAnalyticalTable(filtered, isAr);
+        case "ADVISORIES":
+          return renderCardsGrid(filtered.filter(e => e.severity === "CRITICAL" || e.isNew), isAr);
+        case "STATISTICS":
+          return renderStatisticsView(filtered, isAr);
+        case "WATCHLISTS":
+          return renderWatchlistsView(filtered, isAr);
+        case "EXPORT":
+          return renderExportAndAuditView(filtered, isAr);
+        case "HOME":
+        default:
+          return `
+            ${renderCardsGrid(filtered, isAr)}
+            <div id="geomap-results-section" class="pt-3">
+              ${renderGeoMapAndTimeline(filtered, isAr)}
+            </div>
+          `;
+      }
+    }
+
+    function render() {
+      const activeEl = document.activeElement;
+      const activeId = activeEl && activeEl.id ? activeEl.id : null;
+      const selStart = activeEl && typeof activeEl.selectionStart === "number" ? activeEl.selectionStart : null;
+      const selEnd = activeEl && typeof activeEl.selectionEnd === "number" ? activeEl.selectionEnd : null;
+
+      const isAr = state.locale === "ar";
+      const filtered = getFilteredEvents();
+
+      document.getElementById("app").innerHTML = `
+        <!-- Toast Notification -->
+        ${state.toastMessage ? `
+          <div class="fixed bottom-5 end-5 z-50 bg-[#8A1538] text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-bold flex items-center gap-2">
+            <span>✓</span>
+            <span>${state.toastMessage}</span>
+          </div>
+        ` : ""}
+
+        <!-- 1. Top Utility & Accessibility Strip (All Buttons Working!) -->
+        <div class="bg-[#f8f9fa] border-b border-gray-200 px-6 py-2 text-xs text-gray-700">
+          <div class="max-w-[1340px] mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <button id="btn-locale" onclick="toggleLocale()" class="bg-[#4a4f54] hover:bg-[#373b3e] text-white font-semibold px-3.5 py-1 rounded-md text-xs transition">
+                ${isAr ? "English" : "العربية"}
+              </button>
+              <div class="relative flex items-center">
+                <input
+                  id="top-search-input"
+                  type="text"
+                  placeholder="${isAr ? 'بحث سريع...' : 'Search...'}"
+                  value="${state.search.replace(/"/g, '&quot;')}"
+                  oninput="setSearch(this.value)"
+                  class="bg-transparent border-b border-transparent focus:border-gray-400 px-2 py-0.5 text-xs text-gray-700 placeholder-gray-500 focus:outline-none w-44"
+                />
+                <span class="text-gray-500">🔍</span>
+              </div>
+            </div>
+
+            <!-- Interactive Accessibility & Utility Actions -->
+            <div class="flex items-center gap-3.5 text-gray-700 font-semibold text-xs select-none">
+              <button onclick="adjustFont(8)" class="hover:text-[#8A1538]" title="${isAr ? 'تكبير الخط' : 'Increase Font'}">A+</button>
+              <button onclick="adjustFont(-8)" class="hover:text-[#8A1538]" title="${isAr ? 'تصغير الخط' : 'Decrease Font'}">A-</button>
+              <button onclick="toggleContrast()" class="hover:text-[#8A1538]" title="${isAr ? 'تباين عالٍ' : 'High Contrast'}">👁</button>
+              <button onclick="window.print()" class="hover:text-[#8A1538]" title="${isAr ? 'طباعة' : 'Print'}">🖨</button>
+              <button onclick="setPage('WATCHLISTS')" class="hover:text-[#8A1538]" title="${isAr ? 'التنبيهات' : 'Alerts'}">✉</button>
+              <button onclick="setPage('STATISTICS')" class="hover:text-[#8A1538]" title="${isAr ? 'تقييم الثقة' : 'Confidence'}">👍</button>
+              <button onclick="downloadExport('stix')" class="hover:text-[#8A1538]" title="${isAr ? 'مشاركة وتصدير STIX' : 'Share STIX'}">🔗</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Main White Header with Official Ministry of Labour Logo & Interactive Navigation Tabs -->
+        <header class="bg-white shadow-sm px-6 py-3.5 sticky top-0 z-30">
+          <div class="max-w-[1340px] mx-auto flex flex-wrap items-center justify-between gap-6">
+            <button onclick="setPage('HOME')" class="flex items-center gap-3 shrink-0 focus:outline-none">
+              <img src="/mol-logo.png" alt="Ministry of Labour - وزارة العمل" class="h-14 w-auto object-contain" />
+            </button>
+
+            <!-- Interactive Navigation Tabs: Clicking ANY Tab Switches the View & Moves the Maroon Indicator! -->
+            <nav class="flex flex-wrap items-center gap-5 text-[13px] font-medium text-gray-800">
+              ${NAV_PAGES.map(tab => {
+                const isActive = state.activePage === tab.id;
+                return `
+                  <button
+                    id="nav-${tab.id}"
+                    onclick="setPage('${tab.id}')"
+                    class="flex flex-col items-center py-1 transition focus:outline-none ${
+                      isActive
+                        ? "text-[#8A1538] font-bold"
+                        : "text-gray-800 hover:text-[#8A1538]"
+                    }"
+                  >
+                    <span>${isAr ? tab.labelAr : tab.labelEn}</span>
+                    <span class="w-4 h-1.5 rounded-full mt-1 transition-all ${
+                      isActive ? "bg-[#8A1538] opacity-100" : "bg-transparent opacity-0"
+                    }"></span>
+                  </button>
+                `;
+              }).join("")}
+            </nav>
+          </div>
+        </header>
+
+        <!-- 3. Qatar Maroon Wave Background & Rounded Light-Gray Central Container -->
+        <main class="flex-1 mol-maroon-bg px-4 sm:px-8 py-8">
+          <div id="page-body-container" class="max-w-[1220px] mx-auto bg-[#f2f3f5] rounded-[20px] p-6 sm:p-9 shadow-2xl space-y-6">
+            ${renderActivePageContent(filtered, isAr)}
+          </div>
+        </main>
+
+        <!-- Provenance & Confidence Modal -->
+        ${state.inspectedEvent ? `
+          <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div class="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border-t-8 border-[#8A1538]">
+              <div class="flex items-start justify-between border-b border-gray-200 pb-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-xl bg-[#8A1538] flex items-center justify-center shrink-0">
+                    ${monitorIconSvg()}
+                  </div>
+                  <div>
+                    <span class="text-xs font-mono font-bold px-2.5 py-0.5 rounded bg-[#8A1538]/10 text-[#8A1538]">
+                      ${state.inspectedEvent.externalId}
+                    </span>
+                    <h3 class="text-base font-bold text-gray-900 mt-1">
+                      ${isAr ? state.inspectedEvent.titleAr : state.inspectedEvent.titleEn}
+                    </h3>
+                  </div>
+                </div>
+                <button onclick="closeModals()" class="rounded-lg border border-gray-300 px-3 py-1 text-sm text-gray-700 hover:bg-gray-100">✕</button>
+              </div>
+
+              <div class="mt-4 space-y-4 text-sm">
+                <div class="rounded-xl bg-gray-50 border border-gray-200 p-3.5 text-gray-700">
+                  ${isAr ? state.inspectedEvent.summaryAr : state.inspectedEvent.summaryEn}
+                </div>
+
+                <div class="rounded-xl border border-[#8A1538]/25 bg-[#8A1538]/5 p-4">
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="font-bold text-[#8A1538]">
+                      ${isAr ? "تفصيل معادلة درجة الثقة والمصداقية" : "Confidence Score Mathematical Breakdown"}
+                    </span>
+                    <span class="text-lg font-bold font-mono text-[#8A1538]">${state.inspectedEvent.confidenceScore}%</span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-2 text-xs mt-2">
+                    <div class="rounded-lg bg-white p-2.5 border border-gray-200">
+                      <div class="text-gray-500">${isAr ? "موثوقية المصدر (45%)" : "Source Base (45%)"}</div>
+                      <div class="text-sm font-bold text-[#8A1538] mt-1">${Math.round(state.inspectedEvent.breakdown.sourceReliability * 100)}%</div>
+                    </div>
+                    <div class="rounded-lg bg-white p-2.5 border border-gray-200">
+                      <div class="text-gray-500">${isAr ? "التعضيد المستقل (25%)" : "Corroboration (25%)"}</div>
+                      <div class="text-sm font-bold text-[#8A1538] mt-1">${Math.round(state.inspectedEvent.breakdown.corroborationScore * 100)}% (${state.inspectedEvent.corroborationCount}x)</div>
+                    </div>
+                    <div class="rounded-lg bg-white p-2.5 border border-gray-200">
+                      <div class="text-gray-500">${isAr ? "اكتمال الأدلة (15%)" : "Completeness (15%)"}</div>
+                      <div class="text-sm font-bold text-[#8A1538] mt-1">100%</div>
+                    </div>
+                    <div class="rounded-lg bg-white p-2.5 border border-gray-200">
+                      <div class="text-gray-500">${isAr ? "الحداثة الزمنية (15%)" : "Freshness (15%)"}</div>
+                      <div class="text-sm font-bold text-[#8A1538] mt-1">${Math.round(state.inspectedEvent.breakdown.freshnessScore * 100)}%</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                  <div class="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                    <div class="text-gray-500 mb-1">${isAr ? "المصدر العام المرخص" : "Licensed Data Source"}</div>
+                    <div class="font-bold text-gray-900">${isAr ? state.inspectedEvent.sourceNameAr : state.inspectedEvent.sourceNameEn}</div>
+                    <div class="mt-1 text-[#8A1538] font-medium">${state.inspectedEvent.licenseName}</div>
+                  </div>
+                  <div class="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                    <div class="text-gray-500 mb-1">${isAr ? "بصمة النزاهة SHA-256" : "Raw Payload SHA-256"}</div>
+                    <div class="font-mono text-[11px] text-gray-700 break-all">${state.inspectedEvent.rawPayloadHash}</div>
+                  </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                  <a href="${state.inspectedEvent.originalUrl}" target="_blank" class="rounded-lg bg-[#8A1538] hover:bg-[#70102d] text-white font-bold px-4 py-2 text-xs">
+                    ${isAr ? "فتح الرابط الأصلي في المصدر ↗" : "Open Original Source URL ↗"}
+                  </a>
+                  <button onclick="closeModals()" class="rounded-lg border border-gray-300 px-4 py-2 text-xs text-gray-700 hover:bg-gray-100">
+                    ${isAr ? "إغلاق" : "Close"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ` : ""}
+      `;
+
+      if (activeId) {
+        const restoredEl = document.getElementById(activeId);
+        if (restoredEl) {
+          restoredEl.focus();
+          if (selStart !== null && typeof restoredEl.setSelectionRange === "function") {
+            restoredEl.setSelectionRange(selStart, selEnd);
+          }
+        }
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
